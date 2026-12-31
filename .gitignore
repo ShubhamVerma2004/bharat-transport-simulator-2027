@@ -1,0 +1,21 @@
+# Dependencies & build output
+node_modules/
+dist/
+.vite/
+*.log
+
+# Raw large source archives (exceeds GitHub 100 MB limit — optimized models are in public/models/)
+/*.rar
+/*.zip
+/*.blend
+/*.blend1
+/*.fbx
+/*.obj
+/*.mtl
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.local
