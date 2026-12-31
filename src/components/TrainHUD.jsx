@@ -4,6 +4,7 @@
  * Horn, Headlight, Doors, ATO Auto-Drive, Signals & 6 Camera Views!
  * ========================================================================= */
 import React from 'react';
+import { initAudio, playEngineStart, playMetroAnnouncement, playRailAnnouncement } from '../engine/audio.js';
 
 export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, tel, camMode, onCtrl, onCam, onHorn, onExit }) {
   const isMetro = mode === 'metro';
@@ -220,7 +221,27 @@ export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, 
           </button>
           <button className={`tc-btn ${ctrl.pantoUp ? 'on-blue' : ''}`} onClick={() => onCtrl({ pantoUp: !ctrl.pantoUp })}>PANTO</button>
           <button className={`tc-btn ${ctrl.headlight ? 'on-amber' : ''}`} onClick={() => onCtrl({ headlight: !ctrl.headlight })}>LIGHT</button>
+          <button
+            className="tc-btn on-green"
+            onClick={() => {
+              initAudio();
+              playEngineStart();
+              onCtrl({ pantoUp: true, headlight: true, eBrake: false });
+            }}
+          >
+            &#128273; START
+          </button>
           <button className="tc-btn on-blue" onClick={onHorn}>HORN</button>
+          <button
+            className="tc-btn on-amber"
+            onClick={() => {
+              initAudio();
+              if (isMetro) playMetroAnnouncement();
+              else playRailAnnouncement();
+            }}
+          >
+            &#128227; ANN
+          </button>
           <button className={`tc-btn ${ctrl.autoDrive ? 'on-green' : ''}`} onClick={() => onCtrl({ autoDrive: !ctrl.autoDrive })}>
             {ctrl.autoDrive ? 'AUTO ON' : 'AUTO'}
           </button>

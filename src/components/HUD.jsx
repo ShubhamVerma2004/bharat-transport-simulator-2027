@@ -4,7 +4,7 @@ import { BUS_STOPS, BUS_TERMINALS, FUEL_STATIONS, TAXI_STANDS } from '../data/tr
 import { RAILWAY, RAILWAY_STATIONS } from '../data/railway.js';
 import { DualDialCluster, CockpitOverlay } from './CockpitDashboard.jsx';
 import { SideMirrors, PassengerCabinOverlay } from './MirrorsAndCabin.jsx';
-import { initAudio, playCarHorn, playCarRev } from '../engine/audio.js';
+import { initAudio, playCarHorn, playCarRev, playEngineStart } from '../engine/audio.js';
 
 function useIsMobileViewport() {
   const check = () => typeof window !== 'undefined' && (window.innerWidth < 960 || window.innerHeight < 540);
@@ -281,6 +281,7 @@ export default function HUD({ state, tel, career, inputRef, crashFlash, onToggle
       {/* BOTTOM-LEFT: Indicators + Touch Steer + Mini-Map */}
       <div className="hud-bl">
         <div className="ind-row">
+          <button className="ind-btn" style={{ background: 'rgba(22,163,74,0.85)', borderColor: '#4ade80', color: '#fff' }} onClick={() => { initAudio(); playEngineStart(); }} title="Engine Start Sound">&#128273; START</button>
           <button className={`ind-btn ${indL ? 'on' : ''}`} onClick={onToggleIndL} title="Left Indicator (Q)">&#9664; IND</button>
           <button className={`ind-btn ${indL && indR ? 'on' : ''}`} onClick={onToggleHazard} title="Hazard Lights (H)">&#9650;</button>
           <button className={`ind-btn ${indR ? 'on' : ''}`} onClick={onToggleIndR} title="Right Indicator (E)">IND &#9654;</button>
