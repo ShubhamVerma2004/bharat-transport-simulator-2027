@@ -26,7 +26,7 @@ export default function SeatModal({ state, onTheme, onLayout, onSeat, onPreviewC
           <div className="layout-row">
             {Object.values(SEAT_LAYOUTS).map(ly => (
               <button key={ly.id} className={`layout-btn ${state.seatLayout === ly.id ? 'active' : ''}`} onClick={() => onLayout(ly.id)}>
-                <div style={{ fontSize: 18, fontWeight: 900, color: '#34d378' }}>{ly.seats}</div>
+                <div style={{ fontSize: 'clamp(13px, 2.8vw, 18px)', fontWeight: 900, color: '#34d378' }}>{ly.seats}</div>
                 <div style={{ fontSize: 10.5, fontWeight: 800 }}>{ly.label}</div>
                 <div style={{ fontSize: 9, opacity: 0.7 }}>{ly.desc}</div>
               </button>

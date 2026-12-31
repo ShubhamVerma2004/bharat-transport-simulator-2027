@@ -79,7 +79,7 @@ export function PauseModal({ state, tel, career, onBuyUpgrade, onSet, onResume, 
 
           <div className="ds-active-box">
             <div style={{ fontSize: 9, letterSpacing: '0.14em', color: '#fbbf4c', fontWeight: 800 }}>WALLET BALANCE</div>
-            <div style={{ fontSize: 20, fontWeight: 900, color: '#34d378' }}>&#8377;{career?.money ?? 1800}</div>
+            <div style={{ fontSize: 'clamp(14px, 3vw, 20px)', fontWeight: 900, color: '#34d378' }}>&#8377;{career?.money ?? 1800}</div>
             <div style={{ fontSize: 10.5, color: 'rgba(214,226,240,0.72)', marginTop: 4 }}>{ed.name} &bull; {ed.pax} seats</div>
             <button className="cta-amber" style={{ marginTop: 10, padding: '10px 14px', fontSize: 13 }} onClick={onResume}>Resume &#8599;</button>
           </div>
@@ -88,7 +88,7 @@ export function PauseModal({ state, tel, career, onBuyUpgrade, onSet, onResume, 
         <div className="ds-main">
           <div className="ds-head">
             <div>
-              <h2 style={{ fontSize: 22, fontWeight: 900 }}>{tab === 'career' ? 'Career & Upgrades' : 'Drive settings'}</h2>
+              <h2 style={{ fontSize: 'clamp(16px, 3.2vw, 22px)', fontWeight: 900 }}>{tab === 'career' ? 'Career & Upgrades' : 'Drive settings'}</h2>
               <div style={{ fontSize: 11, color: 'rgba(214,226,240,0.72)' }}>{m.shortFrom} &rarr; {m.shortTo} &middot; {fuelPct}% fuel &middot; {tel.onboardCount || 0}/{tel.pax || ed.pax} PAX</div>
             </div>
             <div style={{ display: 'flex', gap: 8 }}>

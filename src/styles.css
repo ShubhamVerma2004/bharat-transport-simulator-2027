@@ -854,13 +854,40 @@ button, .ep-btn, .tc-btn, .notch-btn, .icon-btn, .nav-link {
 /* 780px — Phablet / Split Window */
 @media (max-width: 780px) {
   .wait-board { display: none; }
-  .hero-area { padding: 10px 16px; }
-  .crest-logo { width: 190px; }
-  .route-title { font-size: 20px; }
-  .tc-gauges { gap: 6px; }
-  .tc-big { width: 56px; padding: 4px 2px; }
-  .tc-big b { font-size: 17px; }
-  .notch-btn { min-width: 26px; height: 30px; font-size: 10.5px; }
+  .hero-area { padding: 8px 14px; }
+  .crest-logo { width: 156px; }
+  .route-title { font-size: 16px; }
+  .route-meta { font-size: 10px; }
+  .strip-title { font-size: 13px; }
+  .strip-sub { font-size: 10px; }
+  .strip-all { font-size: 10.5px; }
+  .start-footer-bar { padding: 6px 12px max(8px, env(safe-area-inset-bottom)); font-size: 9.5px; gap: 6px; }
+  .footer-avatar { width: 22px; height: 22px; font-size: 9px; }
+  .footer-stats { gap: 10px; font-size: 9.5px; }
+  .footer-stats b { font-size: 10.5px; }
+  .footer-link-btn { font-size: 9.5px; }
+  .tc-gauges { gap: 5px; }
+  .tc-big { width: 52px; padding: 3px 2px; }
+  .tc-big b { font-size: 15px; }
+  .tc-big span { font-size: 7.5px; }
+  .notch-btn { min-width: 24px; height: 28px; font-size: 10px; }
+
+  /* Scale Car/Bus Cockpit & Road HUD neatly for phones/tablets */
+  .cockpit-wrap { height: 156px; transform: scale(0.76); transform-origin: bottom center; }
+  .minimap-canvas { width: 112px; height: 82px; }
+  .hud-br { bottom: max(8px, env(safe-area-inset-bottom)); right: 8px; gap: 6px; }
+  .arc-cluster { padding: 5px 8px; gap: 6px; }
+  .arc-svg { width: 78px; height: 64px; }
+  .pedal.gas { height: 78px; min-width: 48px; font-size: 10px; }
+  .pedal.brake { height: 58px; min-width: 44px; font-size: 9.5px; }
+  .park-pedal { width: 42px; height: 52px; font-size: 8.5px; }
+  .park-pedal b { font-size: 14px; }
+  .ind-btn, .aux-btn { height: 30px; padding: 0 8px; font-size: 10px; }
+  .modal-card { padding: 14px; border-radius: 14px; }
+  .modal-title { font-size: 16px; }
+  .ds-stat b { font-size: 15px; }
+  .ds-tab { padding: 7px 9px; font-size: 11px; }
+  .spec-name { font-size: 15px; }
 }
 
 /* 680px — Large Phone */
@@ -869,31 +896,56 @@ button, .ep-btn, .tc-btn, .notch-btn, .icon-btn, .nav-link {
     background:
       linear-gradient(180deg, rgba(4,12,22,0.88) 0%, rgba(5,16,29,0.52) 40%, rgba(5,14,25,0.92) 72%, #050d17 100%);
   }
+  .top-nav { padding: max(6px, env(safe-area-inset-top)) 10px 5px; }
+  .nav-loc { font-size: 11px; gap: 5px; }
+  .nav-loc .country { font-size: 8.5px; }
+  .nav-link { font-size: 10.5px; padding: 5px 7px; gap: 4px; }
   .hero-area {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: center;
     justify-content: flex-end;
-    padding: 8px 14px 6px;
-    gap: 8px;
+    padding: 4px 12px 6px;
+    gap: 6px;
   }
-  .hero-left { width: 100%; max-width: 100%; gap: 6px; }
-  .crest-logo { width: 164px; }
-  .hero-route-showcase { width: 100%; justify-content: space-between; align-items: center; }
-  .bottom-strip { padding: 8px 12px max(10px, env(safe-area-inset-bottom)); }
-  .ed-card { min-width: 138px; }
+  .hero-left { width: 100%; max-width: 310px; gap: 5px; }
+  .crest-logo { width: 128px; }
+  .cta-amber { max-width: 100%; padding: 9px 14px; font-size: 12.5px; border-radius: 10px; }
+  .cta-emerald { max-width: 100%; padding: 7px 12px; border-radius: 10px; }
+  .cta-emerald .main { font-size: 11.5px; }
+  .cta-emerald .sub { font-size: 9px; }
+  .cta-ghost { font-size: 10.5px; padding: 3px 8px; }
+  .hub-btn { padding: 7px 6px; font-size: 10.5px; border-radius: 9px; }
+  .hero-route-showcase { width: 100%; justify-content: space-between; align-items: center; padding-bottom: 2px; text-align: left; }
+  .route-title { font-size: 14.5px; }
+  .route-meta { font-size: 9.5px; }
+  .circle-arrow { width: 30px; height: 30px; font-size: 13px; }
+  .bottom-strip { padding: 4px 10px 6px; }
+  .strip-header { margin-bottom: 5px; }
+  .ed-card { flex: 0 0 108px; min-width: 108px; border-radius: 10px; }
+  .ed-thumb { height: 50px; }
+  .ed-info { padding: 4px 5px 5px; }
+  .ed-name { font-size: 10px; }
+  .ed-route { font-size: 8px; }
+  .ed-badge-new, .ed-badge-type { font-size: 6.5px; padding: 1px 4px; }
+  .start-footer-bar .footer-links { display: none; }
   .key-hints { display: none !important; }
   .gps-card {
-    top: max(8px, env(safe-area-inset-top));
-    left: 8px;
-    width: calc(100vw - 16px);
+    top: max(6px, env(safe-area-inset-top));
+    left: 6px;
+    width: calc(100vw - 12px);
     max-width: none;
-    padding: 7px 10px;
+    padding: 5px 8px;
+    border-radius: 10px;
   }
+  .gps-eyebrow { font-size: 8.5px; }
+  .gps-title { font-size: 11px; }
+  .gps-dist { font-size: 10px; }
+  .gps-meta { font-size: 8.5px; gap: 6px; flex-wrap: wrap; }
   .hud-right-col {
     position: absolute;
-    top: calc(max(8px, env(safe-area-inset-top)) + 90px);
-    right: 8px;
-    left: 8px;
+    top: calc(max(6px, env(safe-area-inset-top)) + 74px);
+    right: 6px;
+    left: 6px;
     align-items: stretch;
   }
   .hud-right-top {
@@ -906,80 +958,117 @@ button, .ep-btn, .tc-btn, .notch-btn, .icon-btn, .nav-link {
   .hud-right-top::-webkit-scrollbar { display: none; }
   .hud-right-top .icon-btn {
     flex: 0 0 auto;
-    height: 30px;
+    height: 26px;
     min-width: auto;
-    padding: 0 8px;
-    font-size: 9.5px;
-    border-radius: 8px;
+    padding: 0 7px;
+    font-size: 8.5px;
+    border-radius: 7px;
   }
-  .signal-pill { align-self: flex-start; font-size: 10px; padding: 4px 9px; }
+  .signal-pill { align-self: flex-start; font-size: 8.5px; padding: 3px 8px; }
   .action-banner {
-    top: calc(max(8px, env(safe-area-inset-top)) + 162px) !important;
-    width: calc(100vw - 16px);
+    top: calc(max(6px, env(safe-area-inset-top)) + 132px) !important;
+    width: calc(100vw - 12px);
     max-width: none;
-    padding: 8px 11px;
-    gap: 8px;
+    padding: 6px 9px;
+    gap: 5px;
     flex-direction: column;
     align-items: flex-start;
+    border-radius: 10px;
   }
+  .ab-eyebrow { font-size: 8px; }
+  .ab-title { font-size: 11px !important; }
+  .ab-sub { font-size: 9px; }
+  .rail-hdr h2 { font-size: 15px; }
+  .metro-line-card strong { font-size: 11.5px !important; }
+  .st-node { font-size: 10.5px; gap: 7px; }
+  .st-text span { font-size: 9.5px; }
+  .op-badge { font-size: 8px; padding: 1px 5px; }
+  .cockpit-wrap { height: 128px; transform: scale(0.62); transform-origin: bottom center; }
+  .minimap-canvas { width: 92px; height: 66px; }
+  .minimap-legend { font-size: 7px; }
+  .pedal.gas { height: 66px; min-width: 42px; font-size: 9px; }
+  .pedal.brake { height: 48px; min-width: 38px; font-size: 8.5px; }
 }
 
 /* 560px — Standard Phone */
 @media (max-width: 560px) {
-  .crest-logo { width: 146px; }
-  .cta-amber, .cta-emerald, .cta-ghost { padding: 10px 13px; font-size: 12.5px; }
-  .route-title { font-size: 17px; }
-  .route-meta { font-size: 10.5px; }
-  .ed-card { min-width: 128px; }
-  .gps-title { font-size: 12.5px; }
-  .gps-meta { font-size: 9.5px; gap: 6px; flex-wrap: wrap; }
-  .ab-title { font-size: 12.5px !important; }
-  .ab-sub { font-size: 10px; }
-  .rail-hdr h2 { font-size: 18px; }
-  .ep-btn { height: 38px; font-size: 9.5px; }
-  .tc-control .tc-lbl { font-size: 7.5px; }
+  .crest-logo { width: 112px; }
+  .cta-amber { padding: 8px 12px; font-size: 11.5px; }
+  .cta-emerald { padding: 6px 10px; }
+  .cta-emerald .main { font-size: 10.5px; }
+  .cta-emerald .sub { font-size: 8px; }
+  .route-title { font-size: 13.5px; }
+  .route-meta { font-size: 8.5px; }
+  .ed-card { flex: 0 0 98px; min-width: 98px; }
+  .ed-thumb { height: 44px; }
+  .rail-hdr h2 { font-size: 14px; }
+  .ep-btn { height: 34px; font-size: 8.5px; padding: 0 3px; }
+  .tc-control .tc-lbl { font-size: 7px; }
+  .notch-btn { min-width: 21px; height: 25px; font-size: 9px; }
+  .tc-btn { height: 27px; padding: 0 7px; font-size: 8px; }
+  .cockpit-wrap { height: 108px; transform: scale(0.54); transform-origin: bottom center; }
+  .btn { font-size: 10px; padding: 7px 10px; }
 }
 
 /* 480px — Small Phone */
 @media (max-width: 480px) {
-  .nav-loc { font-size: 10.5px; }
-  .nav-link { font-size: 10px; padding: 5px 7px; }
-  .crest-logo { width: 130px; }
-  .mode-hub-grid { gap: 6px; }
-  .hub-btn { padding: 8px 6px; font-size: 11px; }
-  .circle-arrow { width: 32px; height: 32px; font-size: 13px; }
-  .ed-card { min-width: 116px; }
-  .cards-row { gap: 6px; }
-  .train-console { padding: 6px 7px; gap: 5px; }
-  .tc-big { width: 50px; }
-  .tc-big b { font-size: 15px; }
-  .tc-big span { font-size: 7.5px; }
+  .nav-loc { font-size: 10px; }
+  .nav-link { font-size: 9.5px; padding: 4px 6px; }
+  .crest-logo { width: 102px; }
+  .cta-amber { font-size: 11px; padding: 8px 10px; }
+  .mode-hub-grid { gap: 5px; }
+  .hub-btn { padding: 6px 5px; font-size: 9.5px; }
+  .circle-arrow { width: 28px; height: 28px; font-size: 12px; }
+  .ed-card { flex: 0 0 92px; min-width: 92px; }
+  .ed-thumb { height: 42px; }
+  .ed-name { font-size: 9px; }
+  .ed-route { font-size: 7.5px; }
+  .cards-row { gap: 5px; }
+  .train-console { padding: 5px 6px; gap: 4px; }
+  .tc-big { width: 46px; }
+  .tc-big b { font-size: 13.5px; }
+  .tc-big span { font-size: 7px; }
   .tc-big small { display: none; }
-  .notch-btn { min-width: 23px; height: 28px; font-size: 10px; }
-  .tc-btn { height: 29px; padding: 0 8px; font-size: 9px; }
+  .notch-btn { min-width: 20px; height: 24px; font-size: 8.5px; }
+  .tc-btn { height: 25px; padding: 0 6px; font-size: 7.5px; }
+  .cockpit-wrap { height: 94px; transform: scale(0.46); transform-origin: bottom center; }
+  .arc-svg { width: 62px; height: 52px; }
+  .pedal.gas { height: 56px; min-width: 38px; font-size: 8.5px; }
+  .pedal.brake { height: 42px; min-width: 34px; font-size: 8px; }
+  .park-pedal { width: 34px; height: 44px; font-size: 7.5px; }
+  .park-pedal b { font-size: 12px; }
 }
 
 /* 360px — Compact / Budget Android */
 @media (max-width: 360px) {
-  .crest-logo { width: 112px; }
-  .hero-area { padding: 6px 9px; gap: 5px; }
-  .cta-amber, .cta-emerald, .cta-ghost { padding: 8px 10px; font-size: 11.5px; }
-  .cta-emerald .sub { font-size: 9px; }
-  .route-title { font-size: 14.5px; }
-  .route-meta { font-size: 9.5px; }
-  .ed-card { min-width: 104px; }
-  .gps-card { left: 5px; width: calc(100vw - 10px); padding: 6px 8px; }
-  .gps-eyebrow { font-size: 8.5px; }
-  .gps-title { font-size: 11px; }
-  .gps-dist { font-size: 10px; }
-  .hud-right-col { left: 5px; right: 5px; top: calc(max(6px, env(safe-area-inset-top)) + 82px); }
-  .action-banner { left: 50%; width: calc(100vw - 10px); top: calc(max(6px, env(safe-area-inset-top)) + 148px) !important; padding: 6px 8px; }
-  .ep-btn { height: 34px; font-size: 8.5px; border-radius: 7px; }
-  .tc-big { width: 44px; padding: 3px 2px; }
-  .tc-big b { font-size: 13.5px; }
+  .crest-logo { width: 88px; }
+  .hero-area { padding: 4px 8px; gap: 4px; }
+  .cta-amber, .cta-emerald, .cta-ghost { padding: 6px 8px; font-size: 10px; }
+  .cta-emerald .sub { font-size: 7.5px; }
+  .route-title { font-size: 12.5px; }
+  .route-meta { font-size: 8px; }
+  .ed-card { flex: 0 0 84px; min-width: 84px; }
+  .ed-thumb { height: 38px; }
+  .ed-name { font-size: 8.5px; }
+  .gps-card { left: 4px; width: calc(100vw - 8px); padding: 4px 6px; }
+  .gps-eyebrow { font-size: 7.5px; }
+  .gps-title { font-size: 10px; }
+  .gps-dist { font-size: 9px; }
+  .gps-meta { font-size: 7.5px; }
+  .hud-right-col { left: 4px; right: 4px; top: calc(max(4px, env(safe-area-inset-top)) + 68px); }
+  .hud-right-top .icon-btn { height: 24px; padding: 0 5px; font-size: 7.5px; }
+  .action-banner { left: 50%; width: calc(100vw - 8px); top: calc(max(4px, env(safe-area-inset-top)) + 122px) !important; padding: 5px 7px; }
+  .ab-title { font-size: 10px !important; }
+  .ep-btn { height: 30px; font-size: 7.5px; border-radius: 6px; }
+  .tc-big { width: 40px; padding: 2px; }
+  .tc-big b { font-size: 12px; }
   .tc-control { display: none; }
-  .rail-modal { padding: 8px 6px; }
-  .rail-body { grid-template-rows: minmax(120px, 30vh) 1fr; gap: 6px; }
+  .tc-btn { height: 24px; padding: 0 5px; font-size: 7px; }
+  .cockpit-wrap { height: 78px; transform: scale(0.38); transform-origin: bottom center; }
+  .rail-modal { padding: 6px 5px; }
+  .rail-body { grid-template-rows: minmax(110px, 28vh) 1fr; gap: 5px; }
+  .metro-line-card { padding: 6px 8px; }
+  .metro-line-card strong { font-size: 10px !important; }
 }
 
 /* 260px — Ultra-Compact / Fold Cover / Smartwatch */

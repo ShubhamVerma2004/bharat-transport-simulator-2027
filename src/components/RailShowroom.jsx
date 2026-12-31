@@ -46,7 +46,7 @@ export function MetroShowroom({ selectedLineId, onSelectLine, onDriveMetro, onBa
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
             <div>
               <span className="op-badge" style={{ background: line.color, color: '#fff' }}>{line.operator} &bull; {line.status}</span>
-              <h3 style={{ fontSize: 22, fontWeight: 900, marginTop: 6 }}>{line.name}</h3>
+              <h3 style={{ fontSize: 'clamp(15px, 3vw, 22px)', fontWeight: 900, marginTop: 4 }}>{line.name}</h3>
               <div style={{ fontSize: 12.5, color: 'rgba(226,236,248,0.85)' }}>{line.from} &rarr; {line.to} &bull; {line.distanceKm} km &bull; {line.hasPSD ? 'PSD Enabled' : 'Open Platform'}</div>
             </div>
             <button className="cta-amber" style={{ width: 'auto', padding: '12px 22px' }} onClick={() => onDriveMetro(line)}>Drive Metro &#8594;</button>
@@ -97,7 +97,7 @@ export function RailwayShowroom({ selectedTrainId, selectedRouteId, onSelectTrai
       <div className="rail-hdr">
         <div>
           <div className="ct-hdr">BHARAT TRANSPORT SIMULATOR 2027 &bull; INDIAN RAILWAYS</div>
-          <h2>Indian Railways Showroom <span style={{ fontSize: 13, fontWeight: 700, opacity: 0.72 }}>({INDIAN_TRAINS.length} Trains &bull; {RAILWAY_ROUTES.length} Corridors)</span></h2>
+          <h2>Indian Railways <span style={{ fontSize: 'clamp(10px, 1.8vw, 13px)', fontWeight: 700, opacity: 0.72 }}>({INDIAN_TRAINS.length} Trains &bull; {RAILWAY_ROUTES.length} Routes)</span></h2>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <input
@@ -149,7 +149,7 @@ export function RailwayShowroom({ selectedTrainId, selectedRouteId, onSelectTrai
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
             <div>
               <span className="op-badge" style={{ background: '#c21807', color: '#fff' }}>{tr.cat.toUpperCase()}</span>
-              <h3 style={{ fontSize: 21, fontWeight: 900, marginTop: 4 }}>{tr.name}</h3>
+              <h3 style={{ fontSize: 'clamp(15px, 2.8vw, 21px)', fontWeight: 900, marginTop: 4 }}>{tr.name}</h3>
               <div style={{ fontSize: 11.5, opacity: 0.8 }}>{tr.loco} &bull; Max {tr.topKmh} km/h &bull; Weight {tr.mass} tonnes &bull; {tr.style === 'doubledecker' ? 'Double-Decker Rake' : tr.style === 'namo' ? 'RRTS Aerodynamic' : tr.style.toUpperCase()}</div>
             </div>
             <button className="cta-amber" style={{ width: 'auto', padding: '12px 22px' }} onClick={() => onStartJourney(tr, rt)}>Start Journey &#8594;</button>
