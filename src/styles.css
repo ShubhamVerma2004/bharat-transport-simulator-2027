@@ -1124,3 +1124,179 @@ button, .ep-btn, .tc-btn, .notch-btn, .icon-btn, .nav-link {
   .tc-big { border-width: 1px; padding: 1px; }
   .tc-big b { font-size: 7px; }
 }
+
+/* =========================================================================
+ * PHONE LANDSCAPE FIX (e.g. 720–930px × 340–460px)
+ * Fixes top-bar/GPS overlap, huge cockpit hiding the road, overlapping IND buttons!
+ * ========================================================================= */
+@media (max-height: 520px) {
+  /* Hide desktop wing/rear mirrors so road & cockpit gauges never overlap */
+  .mirrors-layer { display: none !important; }
+
+  /* Top-Left GPS card stays strictly compact in top-left corner */
+  .gps-card {
+    top: max(6px, env(safe-area-inset-top)) !important;
+    left: max(6px, env(safe-area-inset-left)) !important;
+    width: min(214px, 34vw) !important;
+    max-width: 214px !important;
+    padding: 5px 8px !important;
+    gap: 6px !important;
+    border-radius: 10px !important;
+  }
+  .gps-arrow { flex: 0 0 26px !important; height: 26px !important; font-size: 13px !important; }
+  .gps-eyebrow { font-size: 7px !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gps-title { font-size: 10px !important; gap: 4px !important; }
+  .gps-title span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+  .gps-dist { font-size: 9px !important; }
+  .gps-meta { font-size: 7.5px !important; gap: 5px !important; flex-wrap: nowrap !important; }
+
+  /* Top-Right toolbar stays strictly to the RIGHT of GPS card — ZERO overlap! */
+  .hud-right-col {
+    top: max(6px, env(safe-area-inset-top)) !important;
+    right: max(6px, env(safe-area-inset-right)) !important;
+    left: auto !important;
+    max-width: calc(100vw - min(214px, 34vw) - 22px) !important;
+    align-items: flex-end !important;
+    gap: 4px !important;
+  }
+  .hud-right-top {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    max-width: 100% !important;
+    gap: 4px !important;
+    scrollbar-width: none;
+  }
+  .hud-right-top::-webkit-scrollbar { display: none; }
+  .hud-right-top .icon-btn {
+    flex: 0 0 auto !important;
+    height: 27px !important;
+    min-width: auto !important;
+    padding: 0 7px !important;
+    font-size: 8.5px !important;
+    border-radius: 7px !important;
+    white-space: nowrap !important;
+  }
+  .next-stop-pill { font-size: 8.5px !important; padding: 3px 7px !important; }
+  .signal-pill { font-size: 8.5px !important; padding: 3px 8px !important; }
+
+  /* Compact sleek Cockpit Dashboard — FULL edge-to-edge width, ONLY bottom 35% so ROAD fills screen! */
+  .cockpit-overlay {
+    height: 132px !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    overflow: visible !important;
+    pointer-events: none !important;
+  }
+  .cockpit-overlay .coach-shell,
+  .cockpit-overlay .car-shell {
+    position: absolute !important;
+    bottom: 0 !important;
+    left: 50% !important;
+    width: 178vw !important;
+    max-width: none !important;
+    transform: translateX(-50%) scale(0.56) !important;
+    transform-origin: bottom center !important;
+    pointer-events: auto !important;
+  }
+
+  /* Fix Chase View Bottom HUD: zero overlap, clean spacing, wide-open road! */
+  .hud-bl {
+    bottom: max(6px, env(safe-area-inset-bottom)) !important;
+    left: max(6px, env(safe-area-inset-left)) !important;
+    gap: 4px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+  }
+  .ind-row {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 4px !important;
+    position: static !important;
+    width: auto !important;
+  }
+  .ind-btn, .aux-btn {
+    height: 26px !important;
+    min-width: auto !important;
+    padding: 0 7px !important;
+    font-size: 8.5px !important;
+    border-radius: 7px !important;
+    white-space: nowrap !important;
+    position: static !important;
+    flex: 0 0 auto !important;
+  }
+  .minimap-wrap { padding: 3px !important; border-radius: 8px !important; }
+  .minimap-canvas { width: 88px !important; height: 60px !important; }
+  .minimap-legend { font-size: 6.5px !important; padding: 2px 3px 0 !important; }
+
+  /* Compact Dual Dial Cluster & Pedals side-by-side cleanly at bottom-right */
+  .hud-br {
+    bottom: max(6px, env(safe-area-inset-bottom)) !important;
+    right: max(6px, env(safe-area-inset-right)) !important;
+    gap: 6px !important;
+    align-items: flex-end !important;
+  }
+  .dual-cluster,
+  .dual-cluster.compact {
+    position: static !important;
+    width: 148px !important;
+    height: auto !important;
+    transform: none !important;
+    flex: 0 0 148px !important;
+  }
+  .dual-cluster .dual-svg {
+    width: 148px !important;
+    height: auto !important;
+    display: block !important;
+  }
+  .pedal-row {
+    display: flex !important;
+    align-items: flex-end !important;
+    gap: 4px !important;
+  }
+  .park-pedal { width: 38px !important; height: 46px !important; font-size: 7.5px !important; border-radius: 8px !important; }
+  .park-pedal b { font-size: 13px !important; }
+  .pedal.brake { width: 42px !important; height: 48px !important; font-size: 8px !important; }
+  .pedal.gas { width: 46px !important; height: 66px !important; font-size: 8.5px !important; }
+  .key-hints, .pax-strip, .wait-board { display: none !important; }
+
+  /* Action banners neatly tucked beneath top bar */
+  .action-banner {
+    top: 52px !important;
+    padding: 5px 10px !important;
+    max-width: 62vw !important;
+  }
+  .ab-eyebrow { font-size: 7.5px !important; }
+  .ab-title { font-size: 10.5px !important; }
+  .ab-sub { font-size: 8.5px !important; }
+
+  /* Compact Train Console in phone landscape */
+  .train-console {
+    bottom: max(4px, env(safe-area-inset-bottom)) !important;
+    width: calc(100vw - 12px) !important;
+    padding: 5px 8px !important;
+    gap: 5px !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+  }
+  .easy-pad { display: flex !important; width: auto !important; flex: 0 0 auto !important; gap: 3px !important; }
+  .ep-btn { height: 34px !important; padding: 0 8px !important; font-size: 8.5px !important; }
+  .tc-big { width: 46px !important; padding: 3px 2px !important; }
+  .tc-big b { font-size: 14px !important; }
+  .tc-big small { display: none !important; }
+  .tc-control { display: none !important; }
+  .tc-switches { width: auto !important; flex: 0 0 auto !important; gap: 4px !important; }
+  .tc-btn { height: 28px !important; padding: 0 7px !important; font-size: 8px !important; }
+
+  /* Compact Start Screen in phone landscape */
+  .top-nav { padding: 4px 10px !important; }
+  .crest-logo { width: 104px !important; }
+  .hero-left { gap: 4px !important; }
+  .cta-amber, .cta-emerald { padding: 6px 12px !important; font-size: 11px !important; }
+  .ed-card { flex: 0 0 98px !important; min-width: 98px !important; }
+  .ed-thumb { height: 42px !important; }
+  .start-footer-bar { padding: 3px 10px !important; font-size: 8.5px !important; }
+}

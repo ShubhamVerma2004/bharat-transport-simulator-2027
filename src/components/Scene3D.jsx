@@ -1214,7 +1214,6 @@ function CockpitMirrorsPass({ playerRef, isBus }) {
 
   useFrame(() => {
     const w = size.width, h = size.height;
-    if (w < 640) return; // keep mobile ultra-smooth
 
     const P = playerRef.current || { x: 0, y: 0, z: 0, yaw: 0 };
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
@@ -1223,11 +1222,14 @@ function CockpitMirrorsPass({ playerRef, isBus }) {
     const backOff = isBus ? 5.2 : 2.5;
     const latOff = isBus ? 2.05 : 1.55;
 
-    // 1. Main full-screen forward driver camera pass
+    // 1. Main full-screen forward driver camera pass (ALWAYS renders!)
     gl.autoClear = true;
     gl.setScissorTest(false);
     gl.setViewport(0, 0, w, h);
     gl.render(scene, camera);
+
+    // Skip 3D wing/rear mirror boxes on compact mobile/landscape screens so road stays 100% clear!
+    if (w < 640 || h < 520) return;
 
     // 2. Real 3D Mirror Scissor Passes (coordinates match transparent CSS mirror frames 1:1!)
     gl.autoClear = false;
