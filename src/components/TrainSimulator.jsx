@@ -19,7 +19,10 @@ import { loadWAP7LocomotiveGLB, cloneWAP7 } from '../engine/wap7TrainLoader.js';
 import { loadRealCoachGLB, buildRealCoachInstance, getTrainLivery } from '../engine/coachLoader.js';
 import { loadCustomStationFBX } from '../engine/fbxStationLoader.js';
 import { disposeObject3D, makeIndianPerson, makeAutoRickshaw, makeCar } from '../engine/carFactory.js';
-import { playTrainHorn, playChime } from '../engine/audio.js';
+import {
+  playTrainHorn, playChime, updateVehicleLoop, stopAllLoops,
+  playMetroAnnouncement, playRailAnnouncement, playMetroRush
+} from '../engine/audio.js';
 
 const STATION_SPACING = 340;
 
@@ -644,6 +647,10 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
     };
   }, [lineOrRoute?.id, trainSpec?.id, isMetro]);
 
+  useEffect(() => {
+    return () => { stopAllLoops(); };
+  }, []);
+
   const boards = useMemo(() => stations.map(st => makeStationBoard(st.hi, st.en, isMetro ? lineColor : '#facc15', isMetro ? '#ffffff' : '#111827', isMetro ? '#ffffff' : '#111827')), [stations, isMetro, lineColor]);
 
   useFrame((state, rawDt) => {
@@ -857,7 +864,20 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
     activeRef.current = { nextIdx: P.nextIdx, doorOpen: Boolean(C.doorOpen || P.doorOpen), z: P.z };
 
     if (signedDist < 140 && signedDist > 110 && P.announcedIdx !== P.nextIdx && stations[P.nextIdx]) {
-      P.announcedIdx = P.nextIdx; playChime('success'); onTelemetry({ event: 'announce', station: stations[P.nextIdx] });
+      P.announcedIdx = P.nextIdx;
+      playChime('success');
+      if (isMetro) playMetroAnnouncement();
+      else playRailAnnouncement();
+      onTelemetry({ event: 'announce', station: stations[P.nextIdx] });
+    }
+    // Live looping Delhi Metro interior ride OR Indian Railways track clatter!
+    updateVehicleLoop(isMetro ? 'metro' : 'rail', Math.abs(P.speed) * 3.6, true);
+    // Metro tunnel swoosh sound when passing through the arched underground tunnel
+    if (isMetro && Math.abs(P.z - (-STATION_SPACING * 1.5)) < 26 && Math.abs(P.speed) > 4 && !P.tunnelSwooshDone) {
+      P.tunnelSwooshDone = true;
+      playMetroRush();
+    } else if (isMetro && Math.abs(P.z - (-STATION_SPACING * 1.5)) > 65) {
+      P.tunnelSwooshDone = false;
     }
     P.clockSec += dt * 4; // gentle realistic railway clock flow
     const hh = String(Math.floor(P.clockSec / 3600) % 24).padStart(2, '0');

@@ -1,9 +1,25 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { MISSIONS, SEAT_LAYOUTS, SEAT_POSITIONS, VEHICLE_EDITIONS, WORLD } from '../data/catalog.js';
 import { BUS_STOPS, BUS_TERMINALS, FUEL_STATIONS, TAXI_STANDS } from '../data/transit.js';
 import { RAILWAY, RAILWAY_STATIONS } from '../data/railway.js';
 import { DualDialCluster, CockpitOverlay } from './CockpitDashboard.jsx';
 import { SideMirrors, PassengerCabinOverlay } from './MirrorsAndCabin.jsx';
+import { initAudio, playCarHorn, playCarRev } from '../engine/audio.js';
+
+function useIsMobileViewport() {
+  const check = () => typeof window !== 'undefined' && (window.innerWidth < 960 || window.innerHeight < 540);
+  const [mob, setMob] = useState(check);
+  useEffect(() => {
+    const onResize = () => setMob(check());
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+    };
+  }, []);
+  return mob;
+}
 
 function MiniMap({ tel, m }) {
   const ref = useRef();
@@ -126,6 +142,8 @@ export default function HUD({ state, tel, career, inputRef, crashFlash, onToggle
   const fuelNeeded = Math.max(0, 1 - (tel.fuel ?? 1));
   const fillCost = Math.round(fuelNeeded * 60 * (nearFuel?.pricePerL || 90));
   const quarterCost = Math.round(Math.min(0.25, fuelNeeded) * 60 * (nearFuel?.pricePerL || 90));
+  const isMobile = useIsMobileViewport();
+  const showDesktopCockpit = isCockpit && !isMobile;
   const parkOn = Boolean(tel.parkOn);
   const indL = Boolean(tel.indL), indR = Boolean(tel.indR);
   const camLabel = isCockpit ? 'COCKPIT' : isDrone ? 'DRONE' : isCabin ? 'CABIN' : 'CHASE';
@@ -134,14 +152,14 @@ export default function HUD({ state, tel, career, inputRef, crashFlash, onToggle
     <div className="hud">
       {crashFlash && <div className="crash-flash" />}
 
-      {/* LIVE 3D SIDE & REAR-VIEW MIRRORS IN COCKPIT VIEW (shows real 3D left/right roads & traffic!) */}
-      {isCockpit && <SideMirrors indL={indL} indR={indR} />}
+      {/* LIVE 3D SIDE & REAR-VIEW MIRRORS IN DESKTOP COCKPIT ONLY (hidden on mobile!) */}
+      {showDesktopCockpit && <SideMirrors indL={indL} indR={indR} />}
 
       {/* INSIDE PASSENGER CABIN VIEW (shows who is onboard, seats, tickets & destinations!) */}
       {isCabin && <PassengerCabinOverlay tel={tel} isBus={isBus} onClose={() => onSetCam('cockpit')} />}
 
-      {/* FULL MODERN COCKPIT DASHBOARD OVERLAY WHEN IN CABIN/DRIVER CAMERA */}
-      {isCockpit && (
+      {/* FULL MODERN COCKPIT DASHBOARD OVERLAY (Desktop only — hidden on mobile so full road is clear!) */}
+      {showDesktopCockpit && (
         <CockpitOverlay
           isBus={isBus}
           steerDeg={tel.steerDeg || 0}
@@ -266,6 +284,7 @@ export default function HUD({ state, tel, career, inputRef, crashFlash, onToggle
           <button className={`ind-btn ${indL ? 'on' : ''}`} onClick={onToggleIndL} title="Left Indicator (Q)">&#9664; IND</button>
           <button className={`ind-btn ${indL && indR ? 'on' : ''}`} onClick={onToggleHazard} title="Hazard Lights (H)">&#9650;</button>
           <button className={`ind-btn ${indR ? 'on' : ''}`} onClick={onToggleIndR} title="Right Indicator (E)">IND &#9654;</button>
+          <button className="ind-btn" onClick={() => { initAudio(); playCarHorn(); }} title="Horn (F)">&#128226; HORN</button>
         </div>
         <div className="ind-row">
           <button className="ind-btn" onPointerDown={bind('left', true)} onPointerUp={bind('left', false)} onPointerCancel={bind('left', false)}>&#9664; LEFT</button>
@@ -286,9 +305,9 @@ export default function HUD({ state, tel, career, inputRef, crashFlash, onToggle
         <span><b>Esc</b> Career</span>
       </div>
 
-      {/* BOTTOM-RIGHT: Dual-Dial Digital Cluster (chase mode) + Parking & Pedals */}
+      {/* BOTTOM-RIGHT: Dual-Dial Digital Cluster (desktop chase mode) + Parking & Pedals */}
       <div className="hud-br">
-        {!isCockpit && (
+        {!showDesktopCockpit && !isMobile && (
           <DualDialCluster
             tel={tel}
             indL={Boolean(tel.indL)}
@@ -297,11 +316,17 @@ export default function HUD({ state, tel, career, inputRef, crashFlash, onToggle
             compact
           />
         )}
+        {isMobile && (
+          <div className="mobile-spd-pill glass">
+            <b>{Math.round(tel.kmh || 0)}</b>
+            <span>KM/H</span>
+          </div>
+        )}
         <div className="pedal-row">
           <button className={`park-pedal ${parkOn ? 'on' : ''}`} onClick={onTogglePark} title="Parking Brake (P)">
             <b>P</b><span>{parkOn ? 'ON' : 'PARK'}</span>
           </button>
-          <button className="aux-btn" onPointerDown={bind('nitro', true)} onPointerUp={bind('nitro', false)} onPointerCancel={bind('nitro', false)}>&#9889; N2O</button>
+          <button className="aux-btn" onPointerDown={() => { initAudio(); playCarRev(); inputRef.current.nitro = true; }} onPointerUp={bind('nitro', false)} onPointerCancel={bind('nitro', false)}>&#9889; N2O</button>
           <button className="pedal brake" onPointerDown={bind('brake', true)} onPointerUp={bind('brake', false)} onPointerCancel={bind('brake', false)}>BRAKE</button>
           <button className="pedal gas" onPointerDown={bind('gas', true)} onPointerUp={bind('gas', false)} onPointerCancel={bind('gas', false)}>GAS</button>
         </div>

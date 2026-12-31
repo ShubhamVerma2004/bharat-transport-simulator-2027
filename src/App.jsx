@@ -13,7 +13,7 @@ import TrainSimulator from './components/TrainSimulator.jsx';
 import TrainHUD from './components/TrainHUD.jsx';
 import { MetroShowroom, RailwayShowroom } from './components/RailShowroom.jsx';
 import VaranasiStation3D from './components/VaranasiStation3D.jsx';
-import { initAudio, setMuted, playClick, playChime } from './engine/audio.js';
+import { initAudio, setMuted, playClick, playChime, playEngineStart, playDoorSound, playCarHorn, playCarRev, stopAllLoops } from './engine/audio.js';
 import { exportSportsCarGLB, render3DCardThumbnails } from './engine/carFactory.js';
 
 const STORAGE_KEY = 'delhi_ncr_drive_career_v1';
@@ -136,6 +136,7 @@ export default function App() {
 
   const toggleDoor = useCallback(() => {
     initAudio();
+    playDoorSound();
     const next = !(inputRef.current.doorManual ?? false);
     inputRef.current.doorManual = next;
     playClick(next ? 700 : 520, 0.05, 0.16);
@@ -191,7 +192,9 @@ export default function App() {
       if (k === 's' || k === 'arrowdown') { inputRef.current.brake = true; trainKeysRef.current.down = true; }
       if (k === 'a' || k === 'arrowleft') { inputRef.current.left = true; trainKeysRef.current.left = true; }
       if (k === 'd' || k === 'arrowright') { inputRef.current.right = true; trainKeysRef.current.right = true; }
-      if (k === 'shift') inputRef.current.nitro = true;
+      if (k === 'shift' && !e.repeat) { inputRef.current.nitro = true; playCarRev(); }
+      else if (k === 'shift') inputRef.current.nitro = true;
+      if (k === 'f' && !e.repeat) playCarHorn();
       if (k === 'o' && !e.repeat) toggleDoor();
       if ((k === 'p' || k === ' ') && !e.repeat) togglePark();
       if (k === 'q' && !e.repeat) {
@@ -405,10 +408,10 @@ export default function App() {
         <StartScreen
           state={state}
           thumbs={thumbs}
-          onPlay={() => { initAudio(); setState(s => ({ ...s, screen: 'playing', resetKey: s.resetKey + 1 })); }}
-          onOpenGarage={() => { initAudio(); setState(s => ({ ...s, screen: 'garage', garageSpin: true })); }}
-          onOpenMetro={() => { initAudio(); setState(s => ({ ...s, screen: 'metro_showroom' })); }}
-          onOpenRailway={() => { initAudio(); setState(s => ({ ...s, screen: 'rail_showroom' })); }}
+          onPlay={() => { initAudio(); playEngineStart(); setState(s => ({ ...s, screen: 'playing', resetKey: s.resetKey + 1 })); }}
+          onOpenGarage={() => { initAudio(); stopAllLoops(); setState(s => ({ ...s, screen: 'garage', garageSpin: true })); }}
+          onOpenMetro={() => { initAudio(); stopAllLoops(); setState(s => ({ ...s, screen: 'metro_showroom' })); }}
+          onOpenRailway={() => { initAudio(); stopAllLoops(); setState(s => ({ ...s, screen: 'rail_showroom' })); }}
           onOpenBSB={() => { initAudio(); setState(s => ({ ...s, screen: 'bsb_3d' })); }}
           onOpenSeats={() => setState(s => ({ ...s, screen: 'seat', prevScreen: 'start' }))}
           onOpenRoutes={() => setState(s => ({ ...s, screen: 'routes' }))}

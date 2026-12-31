@@ -1113,6 +1113,29 @@ button, .ep-btn, .tc-btn, .notch-btn, .icon-btn, .nav-link {
   .ep-btn { height: 22px; font-size: 6.5px; padding: 0 1px; }
 }
 
+/* Compact Mobile Speed Pill (replaces giant dashboard on phones!) */
+.mobile-spd-pill {
+  padding: 5px 10px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  border: 1.5px solid rgba(56,189,248,0.55);
+  background: rgba(6,14,26,0.82);
+}
+.mobile-spd-pill b { font-size: 18px; font-weight: 900; color: #fff; }
+.mobile-spd-pill span { font-size: 7.5px; font-weight: 800; color: #38bdf8; letter-spacing: 0.08em; }
+
+/* Hide bulky Desktop Cockpit Dashboard & Mirrors completely on ALL mobile viewports! */
+@media (max-width: 960px), (max-height: 540px) {
+  .cockpit-overlay,
+  .mirrors-layer,
+  .dual-cluster {
+    display: none !important;
+  }
+}
+
 /* 60px — Extreme Nano Stress-Test Fallback */
 @media (max-width: 60px) {
   * { min-width: 0 !important; max-width: 100vw !important; }

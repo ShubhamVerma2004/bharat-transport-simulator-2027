@@ -17,7 +17,7 @@ import { getTextureSet } from '../engine/textures.js';
 import { buildSculptedVehicle, buildCoachBus, makeCar, makeAutoRickshaw, makeDelhiTaxi, makeCargoTruck, disposeObject3D } from '../engine/carFactory.js';
 import { loadUploadedBusOBJ } from '../engine/objBusLoader.js';
 import { loadMetroTrainOBJ } from '../engine/metroTrainLoader.js';
-import { updateEngineAudio, playClick, playCrash, playChime, getAudioBlinkTick, setAudioBlinkTick } from '../engine/audio.js';
+import { updateEngineAudio, updateVehicleLoop, stopAllLoops, playClick, playCrash, playChime, getAudioBlinkTick, setAudioBlinkTick } from '../engine/audio.js';
 import { BUS_STOPS, FUEL_STATIONS, TAXI_STANDS, createPassengerForStop } from '../data/transit.js';
 import { RAILWAY } from '../data/railway.js';
 import TransitWorld from './TransitWorld.jsx';
@@ -806,6 +806,7 @@ function ActivePlayerAndCamera({ appState, inputRef, trafficRef, playerRef, sign
     if (appState.screen === 'garage') {
       if (car) { car.root.visible = true; car.root.position.set(0, 0, 0); car.root.rotation.set(0, appState.garageSpin ? t * 0.35 : 0.4, 0); }
       updateEngineAudio(false, 0, 0, 0, false, false);
+      stopAllLoops();
       return;
     }
 
@@ -1101,6 +1102,8 @@ function ActivePlayerAndCamera({ appState, inputRef, trafficRef, playerRef, sign
       const rpm = clamp(0.16 + (kmh % (isBus ? 24 : 42)) / (isBus ? 30 : 52) + gas * 0.15, 0.14, 0.99);
       const gear = P.speed < -0.5 ? 'R' : P.speed < 0.6 ? 'N' : `D${Math.min(6, Math.floor(kmh / (isBus ? 20 : 30)) + 1)}`;
       updateEngineAudio(true, rpm, gas, Math.abs(P.steer) * clamp(kmh / 95, 0, 1), nitro, deck.level === 'tunnel');
+      if (isBus) updateVehicleLoop('bus', kmh, true);
+      else stopAllLoops();
 
       const m = MISSIONS[P.missionIdx];
       const dTarget = m ? Math.round(dist2(P.x, P.z, m.target.x, m.target.z)) : 0;
@@ -1192,12 +1195,14 @@ function ActivePlayerAndCamera({ appState, inputRef, trafficRef, playerRef, sign
       camera.position.set(WORLD.METRO_X + Math.sin(a) * 42 + 24, 21 + Math.sin(t * 0.35) * 4, 52 + Math.cos(a) * 78);
       camera.lookAt(WORLD.METRO_X + 18, 6.5, -12);
       updateEngineAudio(false, 0, 0, 0, false, false);
+      stopAllLoops();
     } else {
       if (car) { car.root.visible = true; car.root.position.set(P.x, P.y, P.z); car.root.rotation.set(0, P.yaw, 0); }
       const dHero = isBus ? 12.2 : 8.6;
       camera.position.set(P.x - (isBus ? 1.8 : 1.0) + Math.sin(t * 0.28) * 1.2, P.y + (isBus ? 3.2 : 2.55), P.z + dHero);
       camera.lookAt(P.x - (isBus ? 3.0 : 2.4), P.y + (isBus ? 1.8 : 1.15), P.z - 18);
       updateEngineAudio(false, 0, 0, 0, false, false);
+      stopAllLoops();
     }
   });
 
@@ -1228,8 +1233,8 @@ function CockpitMirrorsPass({ playerRef, isBus }) {
     gl.setViewport(0, 0, w, h);
     gl.render(scene, camera);
 
-    // Skip 3D wing/rear mirror boxes on compact mobile/landscape screens so road stays 100% clear!
-    if (w < 640 || h < 520) return;
+    // Skip 3D wing/rear mirror boxes on compact/mobile screens so road stays 100% clear!
+    if (w < 960 || h < 540) return;
 
     // 2. Real 3D Mirror Scissor Passes (coordinates match transparent CSS mirror frames 1:1!)
     gl.autoClear = false;
