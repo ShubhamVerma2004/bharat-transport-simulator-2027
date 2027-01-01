@@ -4,6 +4,7 @@
  * Horn, Headlight, Doors, ATO Auto-Drive, Signals & 6 Camera Views!
  * ========================================================================= */
 import React from 'react';
+import CenterSpeedArc from './CenterSpeedArc.jsx';
 import { initAudio, playEngineStart, playMetroAnnouncement, playRailAnnouncement } from '../engine/audio.js';
 
 export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, tel, camMode, onCtrl, onCam, onHorn, onExit }) {
@@ -153,99 +154,120 @@ export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, 
         <span><b>E</b> Right Track</span>
       </div>
 
-      {/* Bottom Realistic Locomotive / Metro Driver Console */}
-      <div className="train-console glass">
-        {/* Easy Touch Direction Pad (same as Keyboard Arrows!) */}
-        <div className="easy-pad">
-          <button className="ep-btn go" onPointerDown={bindKey('up', true)} onPointerUp={bindKey('up', false)} onPointerCancel={bindKey('up', false)}>&#9650; GO</button>
-          <button className="ep-btn rev" onPointerDown={bindKey('down', true)} onPointerUp={bindKey('down', false)} onPointerCancel={bindKey('down', false)}>&#9660; REV</button>
-          <button className="ep-btn brk" onPointerDown={bindKey('left', true)} onPointerUp={bindKey('left', false)} onPointerCancel={bindKey('left', false)}>&#9664; BRAKE</button>
-          <button className="ep-btn stop" onPointerDown={bindKey('right', true)} onPointerUp={bindKey('right', false)} onPointerCancel={bindKey('right', false)}>&#9632; STOP</button>
-        </div>
-
-        {/* Speed & Brake Pressure Gauges */}
-        <div className="tc-gauges">
-          <div className="tc-big">
-            <b>{tel.kmh || 0}</b>
-            <span>KM/H</span>
-            <small>Limit {tel.maxKmh || 80}</small>
-          </div>
-          <div className="tc-big psi">
-            <b>{tel.brakePsi || 72}</b>
-            <span>PSI</span>
-            <small>Brake Air</small>
-          </div>
-        </div>
-
-        {/* Throttle Notches (0–8) */}
-        <div className="tc-control">
-          <span className="tc-lbl">THROTTLE (N{ctrl.throttle})</span>
-          <div className="notch-row">
-            {[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => (
-              <button key={n} className={`notch-btn ${ctrl.throttle === n ? 'active' : ''}`} onClick={() => onCtrl({ throttle: n })}>{n}</button>
-            ))}
-          </div>
-        </div>
-
-        {/* Service Brake */}
-        <div className="tc-control">
-          <span className="tc-lbl">BRAKE ({Math.round(ctrl.brake * 100)}%)</span>
-          <div className="notch-row">
-            {[0, 0.25, 0.5, 0.75, 1].map(b => (
-              <button key={b} className={`notch-btn brk ${ctrl.brake === b ? 'active' : ''}`} onClick={() => onCtrl({ brake: b, eBrake: false })}>{Math.round(b * 100)}</button>
-            ))}
-          </div>
-        </div>
-
-        {/* Reverser + Systems Switch Bank */}
-        <div className="tc-switches">
-          {['FWD', 'N', 'REV'].map(r => (
-            <button key={r} className={`tc-btn ${ctrl.reverser === r ? 'on-amber' : ''}`} onClick={() => onCtrl({ reverser: r })}>{r}</button>
-          ))}
-          <button className={`tc-btn ${ctrl.doorOpen ? 'on-green' : ''}`} disabled={tel.departureLocked} onClick={() => onCtrl({ doorOpen: !ctrl.doorOpen })}>
-            {tel.departureLocked ? `WAIT ${tel.dwellLeft}s` : (ctrl.doorOpen ? 'DOORS OPEN' : 'DOORS')}
-          </button>
+      {/* Unified Mobile & Desktop Train Layout — Left Track/Controls | Center Arc Speedometer | Right Brake/Go Pedals */}
+      <div className="hud-bl ref-left-controls">
+        <div className="ind-row ref-ind-row">
           <button
-            className={`tc-btn ${(ctrl.targetTrack || 0) === 0 ? 'on-blue' : (tel.atCrossoverEntry ? 'on-amber' : '')}`}
-            style={{ opacity: tel.atCrossoverEntry || (ctrl.targetTrack || 0) === 0 ? 1 : 0.55 }}
-            onClick={() => onCtrl({ targetTrack: 0 })}
-          >
-            ⇄ TRK L
-          </button>
-          <button
-            className={`tc-btn ${ctrl.targetTrack === 1 ? 'on-blue' : (tel.atCrossoverEntry ? 'on-amber' : '')}`}
-            style={{ opacity: tel.atCrossoverEntry || ctrl.targetTrack === 1 ? 1 : 0.55 }}
-            onClick={() => onCtrl({ targetTrack: 1 })}
-          >
-            ⇄ TRK R
-          </button>
-          <button className={`tc-btn ${ctrl.pantoUp ? 'on-blue' : ''}`} onClick={() => onCtrl({ pantoUp: !ctrl.pantoUp })}>PANTO</button>
-          <button className={`tc-btn ${ctrl.headlight ? 'on-amber' : ''}`} onClick={() => onCtrl({ headlight: !ctrl.headlight })}>LIGHT</button>
-          <button
-            className="tc-btn on-green"
+            className="ref-circ-btn start"
+            title="Start Train"
             onClick={() => {
               initAudio();
               playEngineStart();
               onCtrl({ pantoUp: true, headlight: true, eBrake: false });
             }}
           >
-            &#128273; START
+            &#128273;
           </button>
-          <button className="tc-btn on-blue" onClick={onHorn}>HORN</button>
+          <button className="ref-circ-btn" title="Horn" onClick={onHorn}>&#128226;</button>
           <button
-            className="tc-btn on-amber"
+            className="ref-circ-btn"
+            title="Station Announcement"
             onClick={() => {
               initAudio();
               if (isMetro) playMetroAnnouncement();
               else playRailAnnouncement();
             }}
           >
-            &#128227; ANN
+            &#128227;
           </button>
-          <button className={`tc-btn ${ctrl.autoDrive ? 'on-green' : ''}`} onClick={() => onCtrl({ autoDrive: !ctrl.autoDrive })}>
-            {ctrl.autoDrive ? 'AUTO ON' : 'AUTO'}
+          <button
+            className={`ref-circ-btn ${ctrl.doorOpen ? 'on-green' : ''}`}
+            disabled={tel.departureLocked}
+            title="Doors"
+            onClick={() => onCtrl({ doorOpen: !ctrl.doorOpen })}
+          >
+            &#128682;
           </button>
-          <button className={`tc-btn ${ctrl.eBrake ? 'on-red' : ''}`} onClick={() => onCtrl({ eBrake: !ctrl.eBrake, throttle: 0, brake: 1 })}>E-BRAKE</button>
+          <button
+            className={`ref-circ-btn ${ctrl.autoDrive ? 'on-green' : ''}`}
+            title="Auto Drive"
+            onClick={() => onCtrl({ autoDrive: !ctrl.autoDrive })}
+          >
+            A
+          </button>
+        </div>
+
+        <div className="ref-steer-row">
+          <button
+            className={`ref-steer-btn ${(ctrl.targetTrack || 0) === 0 ? 'trk-active' : ''}`}
+            style={{ opacity: tel.atCrossoverEntry || (ctrl.targetTrack || 0) === 0 ? 1 : 0.65 }}
+            onClick={() => onCtrl({ targetTrack: 0 })}
+          >
+            &#8644;<span>LEFT</span>
+          </button>
+          <button
+            className={`ref-steer-btn ${ctrl.targetTrack === 1 ? 'trk-active' : ''}`}
+            style={{ opacity: tel.atCrossoverEntry || ctrl.targetTrack === 1 ? 1 : 0.65 }}
+            onClick={() => onCtrl({ targetTrack: 1 })}
+          >
+            <span>RIGHT</span>&#8644;
+          </button>
+        </div>
+      </div>
+
+      {/* Bottom-Center Sleek Wide Arc Digital Speedometer (same style as Car & Bus!) */}
+      <CenterSpeedArc
+        kmh={tel.kmh || 0}
+        maxKmh={tel.routeMaxKmh || tel.maxKmh || 130}
+        badge={tel.switching ? '40' : `N${ctrl.throttle || 0}`}
+        barPct={((tel.brakePsi || 72) / 72) * 100}
+        barColor={sig === 'R' ? '#ef4444' : sig === 'Y' ? '#f59e0b' : '#22c55e'}
+        subLabel={`LMT ${tel.maxKmh || 80} • ${tel.brakePsi || 72} PSI`}
+      />
+
+      {/* Bottom-Right Unified Pedals: REV + STOP above ribbed BRAKE & tall GO pedals! */}
+      <div className="hud-br ref-right-pedals">
+        <div style={{ display: 'flex', gap: 7, alignItems: 'center' }}>
+          <button
+            className="ref-mini-pill rev"
+            onPointerDown={bindKey('down', true)}
+            onPointerUp={bindKey('down', false)}
+            onPointerCancel={bindKey('down', false)}
+            onPointerLeave={bindKey('down', false)}
+          >
+            &#9660; REV
+          </button>
+          <button
+            className="ref-mini-pill stop"
+            onPointerDown={bindKey('right', true)}
+            onPointerUp={bindKey('right', false)}
+            onPointerCancel={bindKey('right', false)}
+            onPointerLeave={bindKey('right', false)}
+          >
+            &#9632; STOP
+          </button>
+        </div>
+        <div className="ref-pedal-pair">
+          <button
+            className="ref-pedal ref-pedal-brake"
+            onPointerDown={bindKey('left', true)}
+            onPointerUp={bindKey('left', false)}
+            onPointerCancel={bindKey('left', false)}
+            onPointerLeave={bindKey('left', false)}
+          >
+            <div className="ribs"><i /><i /><i /><i /></div>
+            <span>BRAKE</span>
+          </button>
+          <button
+            className="ref-pedal ref-pedal-gas train-go"
+            onPointerDown={bindKey('up', true)}
+            onPointerUp={bindKey('up', false)}
+            onPointerCancel={bindKey('up', false)}
+            onPointerLeave={bindKey('up', false)}
+          >
+            <div className="ribs v"><i /><i /><i /></div>
+            <span>GO</span>
+          </button>
         </div>
       </div>
     </div>

@@ -4,6 +4,7 @@ import { BUS_STOPS, BUS_TERMINALS, FUEL_STATIONS, TAXI_STANDS } from '../data/tr
 import { RAILWAY, RAILWAY_STATIONS } from '../data/railway.js';
 import { DualDialCluster, CockpitOverlay } from './CockpitDashboard.jsx';
 import { SideMirrors, PassengerCabinOverlay } from './MirrorsAndCabin.jsx';
+import CenterSpeedArc from './CenterSpeedArc.jsx';
 import { initAudio, playCarHorn, playCarRev, playEngineStart } from '../engine/audio.js';
 
 function useIsMobileViewport() {
@@ -278,58 +279,60 @@ export default function HUD({ state, tel, career, inputRef, crashFlash, onToggle
         </div>
       )}
 
-      {/* BOTTOM-LEFT: Indicators + Touch Steer + Mini-Map */}
-      <div className="hud-bl">
-        <div className="ind-row">
-          <button className="ind-btn" style={{ background: 'rgba(22,163,74,0.85)', borderColor: '#4ade80', color: '#fff' }} onClick={() => { initAudio(); playEngineStart(); }} title="Engine Start Sound">&#128273; START</button>
-          <button className={`ind-btn ${indL ? 'on' : ''}`} onClick={onToggleIndL} title="Left Indicator (Q)">&#9664; IND</button>
-          <button className={`ind-btn ${indL && indR ? 'on' : ''}`} onClick={onToggleHazard} title="Hazard Lights (H)">&#9650;</button>
-          <button className={`ind-btn ${indR ? 'on' : ''}`} onClick={onToggleIndR} title="Right Indicator (E)">IND &#9654;</button>
-          <button className="ind-btn" onClick={() => { initAudio(); playCarHorn(); }} title="Horn (F)">&#128226; HORN</button>
+      {/* BOTTOM-LEFT: Indicators + START/HORN + Big LEFT/RIGHT Steering Buttons (Car & Bus!) */}
+      <div className="hud-bl ref-left-controls">
+        <div className="ind-row ref-ind-row">
+          <button className="ref-circ-btn start" onClick={() => { initAudio(); playEngineStart(); }} title="Engine Start">&#128273;</button>
+          <button className={`ref-circ-btn ${indL ? 'on' : ''}`} onClick={onToggleIndL} title="Left Indicator (Q)">&#9664;</button>
+          <button className={`ref-circ-btn haz ${indL && indR ? 'on' : ''}`} onClick={onToggleHazard} title="Hazard Lights (H)">&#9650;</button>
+          <button className={`ref-circ-btn ${indR ? 'on' : ''}`} onClick={onToggleIndR} title="Right Indicator (E)">&#9654;</button>
+          <button className="ref-circ-btn" onClick={() => { initAudio(); playCarHorn(); }} title="Horn (F)">&#128226;</button>
+          <button className={`ref-circ-btn ${parkOn ? 'on-red' : ''}`} onClick={onTogglePark} title="Parking Brake (P)">P</button>
         </div>
-        <div className="ind-row">
-          <button className="ind-btn" onPointerDown={bind('left', true)} onPointerUp={bind('left', false)} onPointerCancel={bind('left', false)}>&#9664; LEFT</button>
-          <button className="ind-btn" onPointerDown={bind('right', true)} onPointerUp={bind('right', false)} onPointerCancel={bind('right', false)}>RIGHT &#9654;</button>
-          <button className="ind-btn" onClick={onCycleSeat}>&#128186; {seat.label.split(' ')[0]}</button>
-        </div>
-        {!isCockpit && !isCabin && <MiniMap tel={tel} m={m} />}
-      </div>
-
-      {/* BOTTOM-CENTER: Key Hints */}
-      <div className="key-hints glass">
-        <span><b>W/A/S/D</b> Drive</span>
-        <span><b>P</b> Park</span>
-        <span><b>O</b> Door</span>
-        <span><b>C</b> {isCockpit ? 'Chase' : 'Cockpit'}</span>
-        <span><b>Q/E/H</b> Signal</span>
-        <span><b>Tab</b> Garage</span>
-        <span><b>Esc</b> Career</span>
-      </div>
-
-      {/* BOTTOM-RIGHT: Dual-Dial Digital Cluster (desktop chase mode) + Parking & Pedals */}
-      <div className="hud-br">
-        {!showDesktopCockpit && !isMobile && (
-          <DualDialCluster
-            tel={tel}
-            indL={Boolean(tel.indL)}
-            indR={Boolean(tel.indR)}
-            parkOn={parkOn}
-            compact
-          />
-        )}
-        {isMobile && (
-          <div className="mobile-spd-pill glass">
-            <b>{Math.round(tel.kmh || 0)}</b>
-            <span>KM/H</span>
-          </div>
-        )}
-        <div className="pedal-row">
-          <button className={`park-pedal ${parkOn ? 'on' : ''}`} onClick={onTogglePark} title="Parking Brake (P)">
-            <b>P</b><span>{parkOn ? 'ON' : 'PARK'}</span>
+        <div className="ref-steer-row">
+          <button className="ref-steer-btn" onPointerDown={bind('left', true)} onPointerUp={bind('left', false)} onPointerCancel={bind('left', false)} onPointerLeave={bind('left', false)}>
+            &#9664;<span>LEFT</span>
           </button>
-          <button className="aux-btn" onPointerDown={() => { initAudio(); playCarRev(); inputRef.current.nitro = true; }} onPointerUp={bind('nitro', false)} onPointerCancel={bind('nitro', false)}>&#9889; N2O</button>
-          <button className="pedal brake" onPointerDown={bind('brake', true)} onPointerUp={bind('brake', false)} onPointerCancel={bind('brake', false)}>BRAKE</button>
-          <button className="pedal gas" onPointerDown={bind('gas', true)} onPointerUp={bind('gas', false)} onPointerCancel={bind('gas', false)}>GAS</button>
+          <button className="ref-steer-btn" onPointerDown={bind('right', true)} onPointerUp={bind('right', false)} onPointerCancel={bind('right', false)} onPointerLeave={bind('right', false)}>
+            <span>RIGHT</span>&#9654;
+          </button>
+        </div>
+        {!isCockpit && !isCabin && !isMobile && <MiniMap tel={tel} m={m} />}
+      </div>
+
+      {/* BOTTOM-CENTER: Sleek Wide Arc Digital Speedometer (Car & Bus!) */}
+      {!showDesktopCockpit && (
+        <CenterSpeedArc
+          kmh={tel.kmh || 0}
+          maxKmh={isBus ? 120 : 220}
+          badge={tel.gear || 'N'}
+          barPct={(tel.fuel ?? 1) * 100}
+          barColor={(tel.fuel ?? 1) < 0.25 ? '#ef4444' : '#38bdf8'}
+          subLabel={`FUEL ${Math.round((tel.fuel ?? 1) * 100)}%`}
+        />
+      )}
+
+      {/* BOTTOM-RIGHT: Glowing NITRO circle + Ribbed BRAKE & Taller GAS Pedals (Car & Bus!) */}
+      <div className="hud-br ref-right-pedals">
+        <button
+          className="ref-nitro-btn"
+          onPointerDown={() => { initAudio(); playCarRev(); inputRef.current.nitro = true; }}
+          onPointerUp={bind('nitro', false)}
+          onPointerCancel={bind('nitro', false)}
+          onPointerLeave={bind('nitro', false)}
+        >
+          <span>&#9889;</span>
+          <b>NITRO</b>
+        </button>
+        <div className="ref-pedal-pair">
+          <button className="ref-pedal ref-pedal-brake" onPointerDown={bind('brake', true)} onPointerUp={bind('brake', false)} onPointerCancel={bind('brake', false)} onPointerLeave={bind('brake', false)}>
+            <div className="ribs"><i /><i /><i /><i /></div>
+            <span>BRAKE</span>
+          </button>
+          <button className="ref-pedal ref-pedal-gas" onPointerDown={bind('gas', true)} onPointerUp={bind('gas', false)} onPointerCancel={bind('gas', false)} onPointerLeave={bind('gas', false)}>
+            <div className="ribs v"><i /><i /><i /></div>
+            <span>GAS</span>
+          </button>
         </div>
       </div>
     </div>

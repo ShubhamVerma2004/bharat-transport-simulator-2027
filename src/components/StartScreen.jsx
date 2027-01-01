@@ -1,7 +1,7 @@
 import React from 'react';
 import { VEHICLE_EDITIONS, SEAT_THEMES, SEAT_LAYOUTS, SEAT_POSITIONS, MISSIONS, I18N } from '../data/catalog.js';
 
-export default function StartScreen({ state, thumbs, onPlay, onOpenGarage, onOpenMetro, onOpenRailway, onOpenBSB, onOpenSeats, onOpenRoutes, onOpenSettings, onToggleLang, onToggleTime, onToggleMute, onSelectEdition, onRouteStep, onPreview }) {
+export default function StartScreen({ state, thumbs, isInstalled, onInstallApp, onPlay, onOpenGarage, onOpenMetro, onOpenRailway, onOpenBSB, onOpenSeats, onOpenRoutes, onOpenSettings, onToggleLang, onToggleTime, onToggleMute, onSelectEdition, onRouteStep, onPreview }) {
   const t = I18N[state.lang] || I18N.en;
   const ed = VEHICLE_EDITIONS.find(e => e.id === state.editionId) || VEHICLE_EDITIONS[0];
   const th = SEAT_THEMES[state.seatTheme] || SEAT_THEMES.tan;
@@ -57,6 +57,11 @@ export default function StartScreen({ state, thumbs, onPlay, onOpenGarage, onOpe
             <button className="hub-btn" onClick={onOpenMetro}>&#128647; Metro</button>
             <button className="hub-btn" onClick={onOpenRailway}>&#128646; Railways</button>
           </div>
+          {!isInstalled && (
+            <button className="cta-install" onClick={onInstallApp}>
+              &#128242; Install App
+            </button>
+          )}
           <button className="cta-emerald" onClick={onOpenSeats}>
             <span className="main">&#128186; {t.seatOptionBtn}</span>
             <span className="sub">{th.name} &bull; {lay.seats} Seats &bull; {seat.label}</span>

@@ -54,6 +54,51 @@ export default function App() {
   const [crashFlash, setCrashFlash] = useState(false);
   const [toast, setToast] = useState('');
   const [customGlbUrl, setCustomGlbUrl] = useState(null);
+  const [isInstalled, setIsInstalled] = useState(() => (typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator?.standalone === true)));
+  const [dismissRotate, setDismissRotate] = useState(false);
+  const installPromptRef = useRef(null);
+
+  const requestLandscapeFullscreen = useCallback(() => {
+    try {
+      const isTouch = window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 960;
+      if (!isTouch) return;
+      const el = document.documentElement;
+      if (!document.fullscreenElement && el.requestFullscreen) {
+        el.requestFullscreen({ navigationUI: 'hide' }).then(() => {
+          window.screen?.orientation?.lock?.('landscape').catch(() => {});
+        }).catch(() => {
+          window.screen?.orientation?.lock?.('landscape').catch(() => {});
+        });
+      } else {
+        window.screen?.orientation?.lock?.('landscape').catch(() => {});
+      }
+    } catch (_) {}
+  }, []);
+
+  useEffect(() => {
+    const onPrompt = e => { e.preventDefault(); installPromptRef.current = e; };
+    const onInstalled = () => { installPromptRef.current = null; setIsInstalled(true); setToast('App installed! Home screen se open karo.'); };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = useCallback(async () => {
+    requestLandscapeFullscreen();
+    const p = installPromptRef.current;
+    if (p) {
+      p.prompt();
+      const res = await p.userChoice.catch(() => ({ outcome: 'dismissed' }));
+      if (res?.outcome === 'accepted') setIsInstalled(true);
+      installPromptRef.current = null;
+    } else {
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent || '');
+      setToast(isIOS ? "iPhone: Safari Share icon → 'Add to Home Screen' dabao!" : "Browser menu (⋮) → 'Install App / Add to Home Screen' dabao!");
+    }
+  }, [requestLandscapeFullscreen]);
 
   // Metro & Indian Railways Simulator State
   const [trainMode, setTrainMode] = useState('metro');
@@ -408,10 +453,12 @@ export default function App() {
         <StartScreen
           state={state}
           thumbs={thumbs}
-          onPlay={() => { initAudio(); playEngineStart(); setState(s => ({ ...s, screen: 'playing', resetKey: s.resetKey + 1 })); }}
+          isInstalled={isInstalled}
+          onInstallApp={handleInstallApp}
+          onPlay={() => { initAudio(); playEngineStart(); requestLandscapeFullscreen(); setDismissRotate(false); setState(s => ({ ...s, screen: 'playing', resetKey: s.resetKey + 1 })); }}
           onOpenGarage={() => { initAudio(); stopAllLoops(); setState(s => ({ ...s, screen: 'garage', garageSpin: true })); }}
-          onOpenMetro={() => { initAudio(); stopAllLoops(); setState(s => ({ ...s, screen: 'metro_showroom' })); }}
-          onOpenRailway={() => { initAudio(); stopAllLoops(); setState(s => ({ ...s, screen: 'rail_showroom' })); }}
+          onOpenMetro={() => { initAudio(); stopAllLoops(); requestLandscapeFullscreen(); setState(s => ({ ...s, screen: 'metro_showroom' })); }}
+          onOpenRailway={() => { initAudio(); stopAllLoops(); requestLandscapeFullscreen(); setState(s => ({ ...s, screen: 'rail_showroom' })); }}
           onOpenBSB={() => { initAudio(); setState(s => ({ ...s, screen: 'bsb_3d' })); }}
           onOpenSeats={() => setState(s => ({ ...s, screen: 'seat', prevScreen: 'start' }))}
           onOpenRoutes={() => setState(s => ({ ...s, screen: 'routes' }))}
@@ -431,6 +478,8 @@ export default function App() {
           onSelectLine={setSelectedLineId}
           onDriveMetro={line => {
             initAudio();
+            requestLandscapeFullscreen();
+            setDismissRotate(false);
             setTrainMode('metro');
             setSelectedLineId(line.id);
             updateTrainCtrl({ throttle: 0, brake: 0, reverser: 'FWD', doorOpen: false, pantoUp: true, eBrake: false, autoDrive: false, targetTrack: 0 });
@@ -449,6 +498,8 @@ export default function App() {
           onSelectRoute={setSelectedRouteId}
           onStartJourney={(tr, rt) => {
             initAudio();
+            requestLandscapeFullscreen();
+            setDismissRotate(false);
             setTrainMode('rail');
             setSelectedTrainId(tr.id);
             setSelectedRouteId(rt.id);
@@ -573,6 +624,25 @@ export default function App() {
           onGarage={() => setState(s => ({ ...s, screen: 'garage', garageSpin: true }))}
           onMenu={() => setState(s => ({ ...s, screen: 'start' }))}
         />
+      )}
+
+      {/* Auto-Landscape Prompt when phone is held upright during active driving */}
+      {!dismissRotate && (state.screen === 'playing' || state.screen === 'train_drive') && (
+        <div className="rotate-overlay">
+          <div className="rotate-card glass">
+            <div style={{ fontSize: 38 }}>&#128241;&#8635;</div>
+            <h3>Rotate to Landscape</h3>
+            <p>Best driving view ke liye phone ko sideways (landscape) ghumayein!</p>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+              <button className="cta-amber" style={{ padding: '9px 14px', fontSize: 12, width: 'auto' }} onClick={() => { requestLandscapeFullscreen(); setDismissRotate(true); }}>
+                &#8635; Lock Landscape
+              </button>
+              <button className="btn" style={{ padding: '9px 12px', fontSize: 11 }} onClick={() => setDismissRotate(true)}>
+                Continue
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );
