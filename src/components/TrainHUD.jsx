@@ -12,7 +12,16 @@ export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, 
   const color = isMetro ? (lineOrRoute?.color || '#eab308') : '#c21807';
   const nextSt = tel.nextStation || { en: 'Station', hi: 'स्टेशन' };
   const sig = tel.signal || 'G';
-  const bindKey = (k, v) => () => { if (keysRef?.current) keysRef.current[k] = v; };
+  const bindDown = k => e => {
+    e.preventDefault();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+    initAudio();
+    if (keysRef?.current) keysRef.current[k] = true;
+  };
+  const bindUp = k => e => {
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
+    if (keysRef?.current) keysRef.current[k] = false;
+  };
 
   return (
     <div className="hud">
@@ -228,43 +237,19 @@ export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, 
       {/* Bottom-Right Unified Pedals: REV + STOP above ribbed BRAKE & tall GO pedals! */}
       <div className="hud-br ref-right-pedals">
         <div style={{ display: 'flex', gap: 7, alignItems: 'center' }}>
-          <button
-            className="ref-mini-pill rev"
-            onPointerDown={bindKey('down', true)}
-            onPointerUp={bindKey('down', false)}
-            onPointerCancel={bindKey('down', false)}
-            onPointerLeave={bindKey('down', false)}
-          >
+          <button className="ref-mini-pill rev" onPointerDown={bindDown('down')} onPointerUp={bindUp('down')} onPointerCancel={bindUp('down')}>
             &#9660; REV
           </button>
-          <button
-            className="ref-mini-pill stop"
-            onPointerDown={bindKey('right', true)}
-            onPointerUp={bindKey('right', false)}
-            onPointerCancel={bindKey('right', false)}
-            onPointerLeave={bindKey('right', false)}
-          >
+          <button className="ref-mini-pill stop" onPointerDown={bindDown('right')} onPointerUp={bindUp('right')} onPointerCancel={bindUp('right')}>
             &#9632; STOP
           </button>
         </div>
         <div className="ref-pedal-pair">
-          <button
-            className="ref-pedal ref-pedal-brake"
-            onPointerDown={bindKey('left', true)}
-            onPointerUp={bindKey('left', false)}
-            onPointerCancel={bindKey('left', false)}
-            onPointerLeave={bindKey('left', false)}
-          >
+          <button className="ref-pedal ref-pedal-brake" onPointerDown={bindDown('left')} onPointerUp={bindUp('left')} onPointerCancel={bindUp('left')}>
             <div className="ribs"><i /><i /><i /><i /></div>
             <span>BRAKE</span>
           </button>
-          <button
-            className="ref-pedal ref-pedal-gas train-go"
-            onPointerDown={bindKey('up', true)}
-            onPointerUp={bindKey('up', false)}
-            onPointerCancel={bindKey('up', false)}
-            onPointerLeave={bindKey('up', false)}
-          >
+          <button className="ref-pedal ref-pedal-gas train-go" onPointerDown={bindDown('up')} onPointerUp={bindUp('up')} onPointerCancel={bindUp('up')}>
             <div className="ribs v"><i /><i /><i /></div>
             <span>GO</span>
           </button>

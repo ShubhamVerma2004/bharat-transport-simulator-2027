@@ -136,7 +136,16 @@ export default function HUD({ state, tel, career, inputRef, crashFlash, onToggle
   const total = Math.max(40, tel.routeTotalDist || 370);
   const progress = Math.max(0.04, Math.min(1, 1 - (tel.targetDist || 0) / total));
 
-  const bind = (key, val) => () => { inputRef.current[key] = val; };
+  const bindDown = (key, extra) => e => {
+    e.preventDefault();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {}
+    if (extra) extra();
+    inputRef.current[key] = true;
+  };
+  const bindUp = key => e => {
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) {}
+    inputRef.current[key] = false;
+  };
   const sig = tel.nearSignal;
   const nearStop = tel.nearStop;
   const nearFuel = tel.nearFuel;
@@ -290,10 +299,10 @@ export default function HUD({ state, tel, career, inputRef, crashFlash, onToggle
           <button className={`ref-circ-btn ${parkOn ? 'on-red' : ''}`} onClick={onTogglePark} title="Parking Brake (P)">P</button>
         </div>
         <div className="ref-steer-row">
-          <button className="ref-steer-btn" onPointerDown={bind('left', true)} onPointerUp={bind('left', false)} onPointerCancel={bind('left', false)} onPointerLeave={bind('left', false)}>
+          <button className="ref-steer-btn" onPointerDown={bindDown('left')} onPointerUp={bindUp('left')} onPointerCancel={bindUp('left')}>
             &#9664;<span>LEFT</span>
           </button>
-          <button className="ref-steer-btn" onPointerDown={bind('right', true)} onPointerUp={bind('right', false)} onPointerCancel={bind('right', false)} onPointerLeave={bind('right', false)}>
+          <button className="ref-steer-btn" onPointerDown={bindDown('right')} onPointerUp={bindUp('right')} onPointerCancel={bindUp('right')}>
             <span>RIGHT</span>&#9654;
           </button>
         </div>
@@ -316,20 +325,19 @@ export default function HUD({ state, tel, career, inputRef, crashFlash, onToggle
       <div className="hud-br ref-right-pedals">
         <button
           className="ref-nitro-btn"
-          onPointerDown={() => { initAudio(); playCarRev(); inputRef.current.nitro = true; }}
-          onPointerUp={bind('nitro', false)}
-          onPointerCancel={bind('nitro', false)}
-          onPointerLeave={bind('nitro', false)}
+          onPointerDown={bindDown('nitro', () => { initAudio(); playCarRev(); })}
+          onPointerUp={bindUp('nitro')}
+          onPointerCancel={bindUp('nitro')}
         >
           <span>&#9889;</span>
           <b>NITRO</b>
         </button>
         <div className="ref-pedal-pair">
-          <button className="ref-pedal ref-pedal-brake" onPointerDown={bind('brake', true)} onPointerUp={bind('brake', false)} onPointerCancel={bind('brake', false)} onPointerLeave={bind('brake', false)}>
+          <button className="ref-pedal ref-pedal-brake" onPointerDown={bindDown('brake')} onPointerUp={bindUp('brake')} onPointerCancel={bindUp('brake')}>
             <div className="ribs"><i /><i /><i /><i /></div>
             <span>BRAKE</span>
           </button>
-          <button className="ref-pedal ref-pedal-gas" onPointerDown={bind('gas', true)} onPointerUp={bind('gas', false)} onPointerCancel={bind('gas', false)} onPointerLeave={bind('gas', false)}>
+          <button className="ref-pedal ref-pedal-gas" onPointerDown={bindDown('gas', initAudio)} onPointerUp={bindUp('gas')} onPointerCancel={bindUp('gas')}>
             <div className="ribs v"><i /><i /><i /></div>
             <span>GAS</span>
           </button>

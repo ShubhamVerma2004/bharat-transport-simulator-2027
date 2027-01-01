@@ -799,7 +799,7 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
     }
 
     const powerOn = C.pantoUp || trainSpec?.style === 'diesel' || trainSpec?.style === 'steam';
-    const baseAccel = isMetro ? 1.85 : (trainSpec?.accel || 0.95) * 1.45;
+    const baseAccel = isMetro ? 2.85 : (trainSpec?.accel || 1.05) * 2.2;
     const K = keysRef?.current || {};
     const revDir = C.reverser === 'REV' ? -1 : C.reverser === 'FWD' ? 1 : 0;
 
@@ -809,21 +809,21 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
       C.doorOpen = true;
       P.brakePsi = lerp(P.brakePsi, 56, dt * 4);
     } else if (C.eBrake || K.right) {
-      P.speed *= Math.max(0, 1 - dt * 5.2);
-      if (Math.abs(P.speed) < 0.25) P.speed = 0;
+      P.speed *= Math.max(0, 1 - dt * 6.8);
+      if (Math.abs(P.speed) < 0.35) P.speed = 0;
       P.brakePsi = lerp(P.brakePsi, 0, dt * 6);
     } else if (K.left) {
-      const bDecel = isMetro ? 6.5 : 4.2;
+      const bDecel = isMetro ? 9.5 : 6.8;
       if (Math.abs(P.speed) <= bDecel * dt) P.speed = 0;
       else P.speed -= Math.sign(P.speed) * bDecel * dt;
       P.brakePsi = lerp(P.brakePsi, 24, dt * 5);
     } else if (K.up && powerOn) {
       C.doorOpen = false;
-      P.speed += baseAccel * 2.2 * dt;
+      P.speed += baseAccel * 2.8 * dt;
       P.brakePsi = lerp(P.brakePsi, 72, dt * 4);
     } else if (K.down && powerOn) {
       C.doorOpen = false;
-      P.speed -= baseAccel * 2.0 * dt;
+      P.speed -= baseAccel * 2.4 * dt;
       P.brakePsi = lerp(P.brakePsi, 66, dt * 4);
     } else if (C.doorOpen) {
       P.speed = 0;
@@ -1112,12 +1112,18 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
 export default function TrainSimulator({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef, camMode, timeMode, onTelemetry }) {
   const isNight = timeMode === 'night';
   const isSunset = timeMode === 'sunset';
+  const isMobileGPU = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 960 || window.innerHeight < 540);
   return (
     <div className="canvas-wrap">
-      <Canvas shadows camera={{ fov: 56, near: 0.2, far: 1600, position: [9.5, 11.2, 36] }} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}>
+      <Canvas
+        shadows={!isMobileGPU}
+        dpr={isMobileGPU ? [1, 1.15] : [1, 2]}
+        camera={{ fov: 56, near: 0.2, far: isMobileGPU ? 900 : 1600, position: [9.5, 11.2, 36] }}
+        gl={{ antialias: !isMobileGPU, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping }}
+      >
         <ambientLight intensity={isNight ? 0.28 : 0.55} />
         <hemisphereLight args={[isNight ? 0x1e3a5f : 0x9ec9f5, 0x475569, 0.9]} />
-        <directionalLight castShadow position={[120, 160, 100]} intensity={isNight ? 0.5 : 1.9} />
+        <directionalLight castShadow={!isMobileGPU} position={[120, 160, 100]} intensity={isNight ? 0.5 : 1.9} />
         <Environment preset={isNight ? 'night' : isSunset ? 'sunset' : 'city'} />
         {!isNight ? <Sky sunPosition={isSunset ? [-160, 14, -120] : [130, 80, 110]} /> : <color attach="background" args={['#060d18']} />}
         <fogExp2 attach="fog" args={[isNight ? '#060d18' : isSunset ? '#d99b6c' : '#c9dceb', 0.0011]} />

@@ -826,35 +826,33 @@ function ActivePlayerAndCamera({ appState, inputRef, trafficRef, playerRef, sign
       }
 
       const parkOn = Boolean(inp.park);
-      const gas = (inp.gas && P.fuel > 0.01 && !parkOn) ? 1 : 0;
-      const brk = (inp.brake || parkOn) ? 1 : 0;
-      if (inp.gas && parkOn && !P.parkWarned) {
-        P.parkWarned = true;
-        onTelemetry({ event: 'park_warn' });
-      } else if (!inp.gas) {
-        P.parkWarned = false;
-      }
-      const nitro = inp.nitro && P.nitro > 0.04 && gas > 0 && P.speed > 4 && P.fuel > 0.02 && !parkOn;
-      P.nitro = nitro ? Math.max(0, P.nitro - dt * 0.3) : Math.min(1, P.nitro + dt * 0.06);
+      const gas = (inp.gas && P.fuel > 0.01) ? 1 : 0;
+      // User-friendly: pressing GAS smoothly auto-releases Parking Brake so mobile players never get stuck!
+      if (gas && inp.park) inp.park = false;
+      const brk = (inp.brake || parkOn) && !gas ? 1 : 0;
+      P.parkWarned = false;
+      const nitro = inp.nitro && P.nitro > 0.04 && gas > 0 && P.speed > 2 && P.fuel > 0.02;
+      P.nitro = nitro ? Math.max(0, P.nitro - dt * 0.25) : Math.min(1, P.nitro + dt * 0.08);
       const topMs = ((ed.topKmh || 200) / 3.6) * engMult;
-      const maxF = Math.min(isBus ? 38 : 56, nitro ? topMs * 1.15 : topMs);
-      const accel = (isBus ? 9.5 : 15.5) * engMult;
-      const decel = (isBus ? 18.0 : 27.0) * brkMult;
+      const maxF = Math.min(isBus ? 40 : 60, nitro ? topMs * 1.18 : topMs);
+      const accel = (isBus ? 14.5 : 22.0) * engMult;
+      const decel = (isBus ? 24.0 : 34.0) * brkMult;
 
-      if (parkOn) {
+      if (parkOn && !gas) {
         P.speed *= Math.max(0, 1 - dt * 9.5);
         if (Math.abs(P.speed) < 0.25) P.speed = 0;
       } else {
-        if (gas) P.speed += (nitro ? accel * 1.6 : accel) * dt;
-        if (brk) P.speed += (P.speed > 0.8 ? -decel : -8.5) * dt;
-        if (!gas && !brk) P.speed *= Math.max(0, 1 - dt * (isBus ? 1.15 : 1.55));
+        if (gas) P.speed += (nitro ? accel * 1.65 : accel) * dt;
+        if (brk) P.speed += (P.speed > 0.8 ? -decel : -11.0) * dt;
+        if (!gas && !brk) P.speed *= Math.max(0, 1 - dt * (isBus ? 0.62 : 0.78));
       }
-      P.speed = clamp(P.speed, -10, maxF);
+      P.speed = clamp(P.speed, -14, maxF);
 
-      P.steer = lerp(P.steer, (inp.left ? 1 : 0) - (inp.right ? 1 : 0), clamp(dt * (isBus ? 5.2 : 8.2), 0, 1));
+      // Instant, silky-smooth responsive steering on mobile touch & desktop keys!
+      P.steer = lerp(P.steer, (inp.left ? 1 : 0) - (inp.right ? 1 : 0), clamp(dt * (isBus ? 10.5 : 14.5), 0, 1));
       const kmh = Math.abs(P.speed) * 3.6;
-      const turnRate = (isBus ? 1.38 : 1.95) * lerp(1, 0.40, clamp(kmh / 140, 0, 1));
-      P.yaw = wrapAngle(P.yaw + P.steer * turnRate * clamp(Math.abs(P.speed) / 4, 0, 1) * (P.speed >= 0 ? 1 : -1) * dt);
+      const turnRate = (isBus ? 1.85 : 2.38) * lerp(1, 0.46, clamp(kmh / 160, 0, 1));
+      P.yaw = wrapAngle(P.yaw + P.steer * turnRate * clamp(Math.abs(P.speed) / 2.2, 0.15, 1) * (P.speed >= 0 ? 1 : -1) * dt);
 
       const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
       const prevX = P.x, prevZ = P.z;
@@ -1322,22 +1320,25 @@ export default function Scene3D({ appState, inputRef, onTelemetry, customGlbUrl,
   const shownMission = activeMissionIdx !== undefined ? activeMissionIdx : appState.routeIdx;
   const fogColor = isNight ? '#0a1220' : isRain ? '#7d8fa0' : isSunset ? '#d99b6c' : isSunrise ? '#f2c1a0' : '#c9dceb';
 
+  const isMobileGPU = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth < 960 || window.innerHeight < 540);
+  const useLite = appState.quality === 'mobile' || isMobileGPU;
+
   return (
     <div className="canvas-wrap">
       <Canvas
-        shadows
-        dpr={appState.quality === 'mobile' ? 1 : [1, 2]}
-        camera={{ fov: isGarage ? 42 : 54, near: 0.14, far: 1200, position: [4.6, 2.2, 5.2] }}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: isSunset ? 0.96 : 1.04 }}
+        shadows={useLite ? false : true}
+        dpr={useLite ? [1, 1.15] : [1, 2]}
+        camera={{ fov: isGarage ? 42 : 54, near: 0.14, far: useLite ? 750 : 1200, position: [4.6, 2.2, 5.2] }}
+        gl={{ antialias: !useLite, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: isSunset ? 0.96 : 1.04 }}
       >
         <ambientLight intensity={isNight ? 0.25 : isRain ? 0.42 : 0.48} />
         <hemisphereLight args={[isNight ? 0x1e3a5f : isSunset ? 0xf4b082 : isSunrise ? 0xfed7aa : 0x9ec9f5, isNight ? 0x0f172a : 0x5c5346, isNight ? 0.45 : 0.9]} />
         <directionalLight
-          castShadow
+          castShadow={!useLite}
           position={isSunset ? [-160, 56, -120] : isSunrise ? [160, 48, -100] : [130, 180, 110]}
           intensity={isNight ? 0.45 : isRain ? 1.05 : isSunset ? 2.1 : 2.0}
           color={isNight ? '#93c5fd' : isSunset ? '#ffb46e' : isSunrise ? '#ffd1a3' : '#fff5e4'}
-          shadow-mapSize={[2048, 2048]}
+          shadow-mapSize={useLite ? [512, 512] : [2048, 2048]}
         />
         <Environment preset={isGarage ? 'studio' : isNight ? 'night' : isSunset ? 'sunset' : 'city'} />
 

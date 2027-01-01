@@ -1169,6 +1169,10 @@ button, .ep-btn, .tc-btn, .notch-btn, .icon-btn, .nav-link {
 .ref-circ-btn.on-red { background: #dc2626; border-color: #fca5a5; color: #fff; }
 
 .ref-steer-row { display: flex; gap: 10px; }
+.ref-steer-btn, .ref-pedal, .ref-nitro-btn, .ref-mini-pill, .ref-circ-btn {
+  touch-action: none !important;
+  -webkit-touch-callout: none !important;
+}
 .ref-steer-btn {
   width: 82px; height: 66px; border-radius: 16px; cursor: pointer;
   border: 2px solid rgba(255,255,255,0.28);
@@ -1274,7 +1278,11 @@ button, .ep-btn, .tc-btn, .notch-btn, .icon-btn, .nav-link {
   .ref-left-controls { bottom: max(6px, env(safe-area-inset-bottom)) !important; left: max(8px, env(safe-area-inset-left)) !important; gap: 5px !important; }
   .ref-circ-btn { width: 29px !important; height: 29px !important; font-size: 11px !important; }
   .ref-steer-row { gap: 6px !important; }
-  .ref-steer-btn { width: 62px !important; height: 48px !important; font-size: 15px !important; border-radius: 12px !important; }
+  .ref-steer-btn, .ref-pedal, .ref-nitro-btn, .ref-mini-pill, .ref-circ-btn {
+  touch-action: none !important;
+  -webkit-touch-callout: none !important;
+}
+.ref-steer-btn { width: 62px !important; height: 48px !important; font-size: 15px !important; border-radius: 12px !important; }
   .ref-steer-btn span { font-size: 8.5px !important; }
   .ref-center-speed { bottom: max(5px, env(safe-area-inset-bottom)) !important; width: 174px !important; padding: 4px 10px 6px !important; border-radius: 14px !important; }
   .ref-arc-svg { height: 44px !important; }
