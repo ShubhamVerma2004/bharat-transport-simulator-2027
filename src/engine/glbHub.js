@@ -271,12 +271,13 @@ export async function loadGLBTrain(
 }
 
 /**
- * Loads varanasi_station.glb and dynamically re-signs ALL `sign*` boards with
- * the target station's authentic Hindi + English name and station code!
+ * Loads varanasi_station_connected.glb (1:1 real-world meters, 744m continuous rails!)
+ * and dynamically re-signs ALL `sign*` boards with the target station's authentic
+ * Hindi + English name and station code!
  */
 export async function loadGLBStation(
-  url = '/models/glb/varanasi_station.glb',
-  { targetLen = 110, hi = 'वाराणसी जंक्शन', en = 'Varanasi Jn', code = 'BSB', bg = '#facc15', fg = '#111827', border = '#111827' } = {}
+  url = '/models/glb/varanasi_station_connected.glb',
+  { targetLen = 110, keepRealScale = true, railAlignY = 0.0, hi = 'वाराणसी जंक्शन', en = 'Varanasi Jn', code = 'BSB', bg = '#facc15', fg = '#111827', border = '#111827' } = {}
 ) {
   const master = await loadRawGLTF(url);
   const clone = master.clone(true);
@@ -315,10 +316,15 @@ export async function loadGLBStation(
   box.getSize(size);
   box.getCenter(center);
 
-  const scale = targetLen / Math.max(size.x, size.z, 0.001);
+  const scale = keepRealScale ? 1.0 : (targetLen / Math.max(size.x, size.z, 0.001));
   const wrapper = new THREE.Group();
   pivot.scale.setScalar(scale);
-  pivot.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+  if (keepRealScale) {
+    // Preserve native railtop = 0 alignment so connected rails sit flush on the corridor!
+    pivot.position.set(0, railAlignY, 0);
+  } else {
+    pivot.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+  }
   wrapper.add(pivot);
   wrapper.userData = { sharedCache: true, size: size.multiplyScalar(scale) };
   return wrapper;

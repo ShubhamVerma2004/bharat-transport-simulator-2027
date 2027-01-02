@@ -82,8 +82,9 @@ function RealGLBStationBuilding({ station }) {
   useEffect(() => {
     let cancelled = false;
     let mounted = null;
-    loadGLBStation('/models/glb/varanasi_station.glb', {
-      targetLen: 120,
+    loadGLBStation('/models/glb/varanasi_station_connected.glb', {
+      keepRealScale: true,
+      railAlignY: 0.36,
       hi: station.hi,
       en: station.en,
       code: station.code,
@@ -99,7 +100,7 @@ function RealGLBStationBuilding({ station }) {
       if (mounted && grpRef.current) grpRef.current.remove(mounted);
     };
   }, [station.id, station.hi, station.en, station.code]);
-  return <group ref={grpRef} position={[-26, 0, 0]} />;
+  return <group ref={grpRef} position={[0, 0, 0]} />;
 }
 
 function RealStationTrainGLB({ url, position, maxLength = 88 }) {

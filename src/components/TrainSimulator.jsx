@@ -36,12 +36,16 @@ function makeStationBoard(hi, en, bg, fg, border) {
   return tx;
 }
 
-function CustomUploadedStation({ position = [22, 0, 0], hi, en, code, bg = '#facc15', fg = '#111827', targetLen = 96 }) {
+function CustomUploadedStation({ position = [0, 0, 0], hi, en, code, bg = '#facc15', fg = '#111827' }) {
   const grpRef = useRef();
   useEffect(() => {
     let cancelled = false;
     let mounted = null;
-    loadGLBStation('/models/glb/varanasi_station.glb', { targetLen, hi, en, code, bg, fg }).then(st => {
+    loadGLBStation('/models/glb/varanasi_station_connected.glb', {
+      keepRealScale: true,
+      railAlignY: 0.36,
+      hi, en, code, bg, fg
+    }).then(st => {
       if (cancelled || !grpRef.current) return;
       mounted = st;
       grpRef.current.add(mounted);
@@ -50,7 +54,7 @@ function CustomUploadedStation({ position = [22, 0, 0], hi, en, code, bg = '#fac
       cancelled = true;
       if (mounted && grpRef.current) grpRef.current.remove(mounted);
     };
-  }, [hi, en, code, bg, fg, targetLen]);
+  }, [hi, en, code, bg, fg]);
   return <group ref={grpRef} position={position} />;
 }
 
@@ -1084,16 +1088,15 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
               <sphereGeometry args={[0.38, 12, 12]} />
               <meshBasicMaterial ref={el => { sigMatsRef.current[idx] = el; }} color={0x22c55e} />
             </mesh>
-            {/* Real Uploaded 3D Station GLB (varanasi_station.glb) dynamically renamed to EVERY station's Hindi+English name! */}
-            {(idx === 0 || idx === 1 || idx === stations.length - 1 || (!isMetro && idx % 3 === 0)) && (
+            {/* Connected 3D Railway Station GLB (ONLY in Indian Railways — NOT in Metro!) */}
+            {!isMetro && (idx === 0 || idx === stations.length - 1 || (idx % 3 === 0 && idx < stations.length - 2)) && (
               <CustomUploadedStation
-                position={[isMetro ? 22 : 24, isMetro ? -8.4 : 0, 0]}
-                targetLen={isMetro ? 72 : 98}
+                position={[0, 0, 0]}
                 hi={st.hi || st.en}
                 en={st.en}
                 code={(st.en || 'ST').slice(0, 4).toUpperCase()}
-                bg={isMetro ? lineColor : '#facc15'}
-                fg={isMetro ? '#ffffff' : '#111827'}
+                bg="#facc15"
+                fg="#111827"
               />
             )}
             {/* Green Stop & Passenger Entry/Exit Boarding Zone */}
