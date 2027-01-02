@@ -132,6 +132,22 @@ export const INDIAN_TRAINS = [
   { id: 'steam',             cat: 'loco',      style: 'steam',        name: 'Fairy Queen Heritage',       loco: 'Vintage Steam', coaches: 2, topKmh: 65,  accel: 0.45, mass: 160,  color: 0x1c1917, stripe: 0xb91c1c, desc: 'Classic heritage steam locomotive' }
 ];
 
+// Attach optimized real 3D GLB model URLs to every single Indian Railways train!
+function resolveTrainGlb(t) {
+  if (t.id === 'vb_express' || t.id === 'vb_sleeper' || t.id === 'namo_bharat') return '/models/glb/trains/vande_bharat_train.glb';
+  if (t.id === 'amrit') return '/models/glb/trains/amrit_bharat_v3.glb';
+  if (t.id === 'mumbai_loc') return '/models/glb/trains/mumbai_local_v2.glb';
+  if (t.id === 'memu') return '/models/glb/trains/memu_local_3coach.glb';
+  if (t.id === 'emu_local') return '/models/glb/trains/classic_emu_local_3coach.glb';
+  if (t.id === 'demu') return '/models/glb/trains/delhi_nr_local_3coach.glb';
+  if (t.id === 'wap7' || t.id === 'wag9' || t.id === 'wag12') return '/models/glb/trains/wap7_locomotive.glb';
+  if (t.id === 'wap5') return '/models/glb/trains/wap5_amrit_bharat_v3.glb';
+  if (t.id === 'wdp4') return '/models/glb/trains/wap4_red_locomotive.glb';
+  if (t.style === 'icf') return '/models/glb/trains/icf_wap4_full_rake.glb';
+  return '/models/glb/trains/wap7_lhb_full_rake.glb';
+}
+INDIAN_TRAINS.forEach(t => { t.glbUrl = resolveTrainGlb(t); });
+
 const mkSt = names => names.map(n => (typeof n === 'string' ? { en: n, hi: n } : n));
 const ct = (name, type, trainId) => ({ name, type, trainId });
 

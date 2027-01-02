@@ -9,8 +9,7 @@ import {
   RAILWAY, RAILWAY_STATIONS, HINDI_SIGNS, LOCAL_SHOPS, VILLAGE_HOUSES, SPEED_BREAKERS, PEDESTRIAN_PATHS
 } from '../data/railway.js';
 import { makeIndianPerson, makeAutoRickshaw, disposeObject3D } from '../engine/carFactory.js';
-import { loadWAP7LocomotiveGLB, cloneWAP7 } from '../engine/wap7TrainLoader.js';
-import { loadRealCoachGLB, buildRealCoachInstance } from '../engine/coachLoader.js';
+import { loadGLBTrain } from '../engine/glbHub.js';
 import { getTextureSet } from '../engine/textures.js';
 import { playTrainHorn, playCrossingBell } from '../engine/audio.js';
 
@@ -191,37 +190,21 @@ function IndianExpressTrainAndCrossing({ crossingRef }) {
 
   useEffect(() => {
     let cancelled = false;
-    const mounted = [];
-    const lhbLivery = { body: 0xc21807, stripe: 0xe2e8f0, roof: 0xd1d5db };
-    const icfLivery = { body: 0x1e40af, stripe: 0xfacc15, roof: 0xcbd5e1 };
-
-    loadWAP7LocomotiveGLB().then(master => {
-      if (cancelled) return;
-      const oldLoco = trainObj.getObjectByName('PROC_LOCO');
-      if (oldLoco) oldLoco.visible = false;
-      const realLoco = cloneWAP7(master, lhbLivery);
-      realLoco.rotation.y = -Math.PI / 2;
-      realLoco.position.set(42, -0.05, 0);
-      trainObj.add(realLoco);
-      mounted.push(realLoco);
-    }).catch(() => {});
-
-    loadRealCoachGLB().then(coachMaster => {
-      if (cancelled) return;
-      for (let i = 0; i < 5; i++) {
-        const oldC = trainObj.getObjectByName(`PROC_COACH_${i}`);
-        if (oldC) oldC.visible = false;
-        const rc = buildRealCoachInstance(coachMaster, i < 3 ? lhbLivery : icfLivery, false);
-        rc.rotation.y = -Math.PI / 2;
-        rc.position.set(24 - i * 17.6, -0.05, 0);
-        trainObj.add(rc);
-        mounted.push(rc);
-      }
-    }).catch(() => {});
+    let mounted = null;
+    loadGLBTrain('/models/glb/trains/wap7_lhb_full_rake.glb', { maxLength: 92, railHeadY: 0.34 })
+      .then(realRake => {
+        if (cancelled) return;
+        trainObj.children.forEach(ch => { ch.visible = false; });
+        realRake.rotation.y = -Math.PI / 2; // face +X along the level-crossing track
+        realRake.position.set(0, -0.04, 0);
+        mounted = realRake;
+        trainObj.add(realRake);
+      })
+      .catch(() => {});
 
     return () => {
       cancelled = true;
-      mounted.forEach(m => trainObj.remove(m));
+      if (mounted) trainObj.remove(mounted);
       disposeObject3D(trainObj);
     };
   }, [trainObj]);

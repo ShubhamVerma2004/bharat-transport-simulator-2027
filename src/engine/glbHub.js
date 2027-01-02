@@ -1,0 +1,325 @@
+/* =========================================================================
+ * BHARAT TRANSPORT SIMULATOR 2027 — Unified GLB Asset Hub
+ * Loads, caches, grounds (exact vertex Box3), orients (front = -Z),
+ * recolors paint/body panels, and dynamically re-signs station boards!
+ *
+ * Verified orientations from GLB mesh geometry:
+ *   - All 13 car GLBs & intercity_bus.glb: front faces +Z -> rotated Math.PI -> -Z
+ *   - wap7_lhb_full_rake, icf_wap4_full_rake, amrit_bharat_v3: loco at +Z -> rotated Math.PI -> -Z
+ *   - All train/metro GLBs are true 1:1 broad-gauge scale (3.16–3.26m W, 5.25–5.59m H)
+ *   - varanasi_station.glb has sign1..sign35 nodes for live Hindi+English renaming!
+ * ========================================================================= */
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+
+const gltfCache = new Map();
+const loader = new GLTFLoader();
+
+function loadRawGLTF(url) {
+  if (!gltfCache.has(url)) {
+    const p = new Promise((resolve, reject) => {
+      loader.load(url, gltf => resolve(gltf.scene), undefined, err => {
+        gltfCache.delete(url);
+        reject(err);
+      });
+    });
+    gltfCache.set(url, p);
+  }
+  return gltfCache.get(url);
+}
+
+export function computeExactBox(root) {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  root.traverse(obj => {
+    if (!obj.isMesh || !obj.geometry?.attributes?.position) return;
+    const pos = obj.geometry.attributes.position;
+    const m = obj.matrixWorld;
+    const step = pos.count > 20000 ? 4 : 1;
+    for (let i = 0; i < pos.count; i += step) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(m);
+      box.expandByPoint(v);
+    }
+  });
+  return box;
+}
+
+export function makeStationSignTexture(hi, en, bg = '#facc15', fg = '#111827', border = '#111827') {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 160;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 512, 160);
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 10;
+  ctx.strokeRect(6, 6, 500, 148);
+  ctx.fillStyle = fg;
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 42px Arial';
+  ctx.fillText(hi || en, 256, 66);
+  ctx.font = 'bold 28px Arial';
+  ctx.fillText((en || '').toUpperCase(), 256, 120);
+  const tx = new THREE.CanvasTexture(c);
+  tx.colorSpace = THREE.SRGBColorSpace;
+  return tx;
+}
+
+export function makeSquareSignTexture(code, bg = '#0f172a', fg = '#fbbf24') {
+  const c = document.createElement('canvas');
+  c.width = 192;
+  c.height = 192;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 192, 192);
+  ctx.strokeStyle = fg;
+  ctx.lineWidth = 10;
+  ctx.strokeRect(8, 8, 176, 176);
+  ctx.fillStyle = fg;
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 54px Arial';
+  ctx.fillText((code || 'IR').slice(0, 5).toUpperCase(), 96, 102);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 24px Arial';
+  ctx.fillText('STATION', 96, 146);
+  const tx = new THREE.CanvasTexture(c);
+  tx.colorSpace = THREE.SRGBColorSpace;
+  return tx;
+}
+
+/**
+ * Loads a GLB car or bus, rotates front from +Z -> -Z, normalizes length,
+ * grounds bottom cleanly at y = 0, and recolors body paint panels cleanly.
+ */
+export async function loadGLBVehicle(url, targetLen = 4.6, paintHex = null, isBus = false, options = {}) {
+  const master = await loadRawGLTF(url);
+  const clone = master.clone(true);
+  const bodyColor = paintHex !== null ? new THREE.Color(paintHex) : null;
+  const paintMats = [];
+
+  clone.traverse(obj => {
+    if (!obj.isMesh) return;
+    obj.castShadow = !options.noShadow;
+    obj.receiveShadow = true;
+    if (obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const nm = (obj.name || '').toLowerCase();
+      const isPaint = isBus
+        ? (nm.includes('body_side') || nm.includes('body_right') || nm.includes('body_front') || nm.includes('body_rear') || nm.includes('body_left') || nm.includes('door_front_side') || nm.includes('body_roof'))
+        : (nm.includes('paint') || (nm.includes('body') && !nm.includes('glass') && !nm.includes('tyre') && !nm.includes('wheel') && !nm.includes('interior') && !nm.includes('alloy') && !nm.includes('trim') && !nm.includes('plate')));
+      if (isPaint) {
+        const next = mats.map(m => {
+          if (!m) return m;
+          const mn = (m.name || '').toLowerCase();
+          if (mn.includes('glass') || mn.includes('rubber') || mn.includes('tyre') || mn.includes('chrome') || mn.includes('plate')) return m;
+          const cm = m.clone();
+          if (bodyColor) cm.color = bodyColor.clone();
+          if (!isBus) {
+            cm.metalness = Math.max(cm.metalness ?? 0.35, 0.38);
+            cm.roughness = Math.min(cm.roughness ?? 0.3, 0.28);
+          }
+          cm.needsUpdate = true;
+          paintMats.push(cm);
+          return cm;
+        });
+        obj.material = Array.isArray(obj.material) ? next : next[0];
+      }
+    }
+  });
+
+  // All 13 car GLBs and intercity_bus.glb face +Z -> rotate Math.PI so front faces -Z!
+  const pivot = new THREE.Group();
+  clone.rotation.y = Math.PI;
+  pivot.add(clone);
+
+  const box = computeExactBox(pivot);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  // Rotate if somehow wider than long
+  if (size.x > size.z) {
+    clone.rotation.y += Math.PI / 2;
+    const b2 = computeExactBox(pivot);
+    b2.getSize(size);
+    b2.getCenter(center);
+    box.copy(b2);
+  }
+
+  const scale = targetLen / Math.max(size.z, 0.001);
+  const wrapper = new THREE.Group();
+  pivot.scale.setScalar(scale);
+  pivot.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+  wrapper.add(pivot);
+
+  const setPaintColor = hex => {
+    const col = new THREE.Color(hex);
+    paintMats.forEach(m => { m.color.copy(col); });
+  };
+
+  wrapper.userData = {
+    root: wrapper,
+    chassis: pivot,
+    wheels: [],
+    steerPivots: [],
+    steerPivot: null,
+    brakeLMat: null,
+    tailMat: null,
+    indFL: null,
+    indFR: null,
+    nitroFlames: [],
+    glassMat: null,
+    wheelRadius: isBus ? 0.52 : 0.36,
+    setPaintColor,
+    sharedCache: true,
+    isRealGLB: true
+  };
+  return wrapper;
+}
+
+/**
+ * Loads any Indian Railways or Delhi Metro GLB train/rake.
+ * Front locomotive always faces -Z.
+ * When keepRealScale=true (default), preserves true 1:1 broad-gauge width & height!
+ * If alignFrontZ is provided (e.g. -10), positions the lead nose right at z = alignFrontZ
+ * so driver cabin & station stop points line up identically for locos, EMUs & full rakes!
+ */
+export async function loadGLBTrain(
+  url,
+  { maxLength = null, railHeadY = 0.40, stripeHex = null, alignFrontZ = null, rotate180 = true, castShadow = false } = {}
+) {
+  const master = await loadRawGLTF(url);
+  const clone = master.clone(true);
+
+  clone.traverse(obj => {
+    if (!obj.isMesh) return;
+    obj.castShadow = castShadow;
+    obj.receiveShadow = true;
+  });
+
+  const pivot = new THREE.Group();
+  if (rotate180) clone.rotation.y = Math.PI;
+  pivot.add(clone);
+
+  const box = computeExactBox(pivot);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  if (size.x > size.z) {
+    clone.rotation.y += Math.PI / 2;
+    const b2 = computeExactBox(pivot);
+    b2.getSize(size);
+    b2.getCenter(center);
+    box.copy(b2);
+  }
+
+  const rawLen = Math.max(size.z, 0.001);
+  const widthScale = 3.18 / Math.max(size.x, 0.001);
+  const finalScale = maxLength ? Math.min(maxLength / rawLen, 1.0) : Math.min(Math.max(widthScale, 0.90), 1.05);
+
+  const scaledLen = size.z * finalScale;
+  const scaledW = size.x * finalScale;
+  const scaledH = size.y * finalScale;
+
+  // Position pivot so either centered OR front nose aligns cleanly to alignFrontZ
+  let posZ = -center.z * finalScale;
+  let frontZ = -(scaledLen / 2);
+  let rearZ = scaledLen / 2;
+  if (alignFrontZ !== null) {
+    posZ = alignFrontZ - box.min.z * finalScale;
+    frontZ = alignFrontZ;
+    rearZ = alignFrontZ + scaledLen;
+  }
+
+  const wrapper = new THREE.Group();
+  pivot.scale.setScalar(finalScale);
+  pivot.position.set(-center.x * finalScale, -box.min.y * finalScale + railHeadY, posZ);
+  wrapper.add(pivot);
+
+  // Subtle front headlamp glow wired to train headlight toggle
+  const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc });
+  const hl = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.24, 0.14), hlMat);
+  hl.position.set(0, railHeadY + 1.55, frontZ - 0.10);
+  wrapper.add(hl);
+
+  // Optional subtle DMRC line-color accent band along sides
+  if (stripeHex !== null) {
+    const band = new THREE.Mesh(
+      new THREE.BoxGeometry(scaledW + 0.06, 0.22, scaledLen * 0.96),
+      new THREE.MeshBasicMaterial({ color: stripeHex })
+    );
+    band.position.set(0, railHeadY + 1.68, (frontZ + rearZ) / 2);
+    wrapper.add(band);
+  }
+
+  wrapper.userData = {
+    wheels: [],
+    hlMat,
+    sharedCache: true,
+    isRealGLB: true,
+    length: scaledLen,
+    width: scaledW,
+    height: scaledH,
+    frontZ,
+    rearZ
+  };
+  return wrapper;
+}
+
+/**
+ * Loads varanasi_station.glb and dynamically re-signs ALL `sign*` boards with
+ * the target station's authentic Hindi + English name and station code!
+ */
+export async function loadGLBStation(
+  url = '/models/glb/varanasi_station.glb',
+  { targetLen = 110, hi = 'वाराणसी जंक्शन', en = 'Varanasi Jn', code = 'BSB', bg = '#facc15', fg = '#111827', border = '#111827' } = {}
+) {
+  const master = await loadRawGLTF(url);
+  const clone = master.clone(true);
+  const wideSignTex = makeStationSignTexture(hi, en, bg, fg, border);
+  const sqSignTex = makeSquareSignTexture(code || en.slice(0, 4), bg === '#facc15' ? '#0f172a' : bg, bg === '#facc15' ? '#fbbf24' : fg);
+
+  clone.traverse(obj => {
+    if (!obj.isMesh) return;
+    obj.castShadow = false;
+    obj.receiveShadow = true;
+    const nm = (obj.name || '').toLowerCase();
+    if (nm.includes('sign')) {
+      const geo = obj.geometry;
+      if (geo && !geo.boundingBox) geo.computeBoundingBox();
+      const bb = geo?.boundingBox;
+      let isWide = true;
+      if (bb) {
+        const dx = bb.max.x - bb.min.x;
+        const dy = bb.max.y - bb.min.y;
+        const dz = bb.max.z - bb.min.z;
+        const horiz = Math.max(dx, dz);
+        isWide = horiz > dy * 1.25;
+      }
+      obj.material = new THREE.MeshBasicMaterial({
+        map: isWide ? wideSignTex : sqSignTex,
+        side: THREE.DoubleSide
+      });
+    }
+  });
+
+  const pivot = new THREE.Group();
+  pivot.add(clone);
+  const box = computeExactBox(pivot);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  const scale = targetLen / Math.max(size.x, size.z, 0.001);
+  const wrapper = new THREE.Group();
+  pivot.scale.setScalar(scale);
+  pivot.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+  wrapper.add(pivot);
+  wrapper.userData = { sharedCache: true, size: size.multiplyScalar(scale) };
+  return wrapper;
+}

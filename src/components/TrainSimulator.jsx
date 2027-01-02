@@ -14,10 +14,8 @@ import { Environment, Sky, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { clamp, lerp } from '../data/catalog.js';
 import { getTextureSet } from '../engine/textures.js';
-import { loadMetroTrainOBJ } from '../engine/metroTrainLoader.js';
-import { loadWAP7LocomotiveGLB, cloneWAP7 } from '../engine/wap7TrainLoader.js';
-import { loadRealCoachGLB, buildRealCoachInstance, getTrainLivery } from '../engine/coachLoader.js';
-import { loadCustomStationFBX } from '../engine/fbxStationLoader.js';
+import { loadGLBTrain, loadGLBStation } from '../engine/glbHub.js';
+import { getTrainLivery } from '../engine/coachLoader.js';
 import { disposeObject3D, makeIndianPerson, makeAutoRickshaw, makeCar } from '../engine/carFactory.js';
 import {
   playTrainHorn, playChime, updateVehicleLoop, stopAllLoops,
@@ -38,21 +36,21 @@ function makeStationBoard(hi, en, bg, fg, border) {
   return tx;
 }
 
-function CustomUploadedStation({ position = [22, 0, 0] }) {
+function CustomUploadedStation({ position = [22, 0, 0], hi, en, code, bg = '#facc15', fg = '#111827', targetLen = 96 }) {
   const grpRef = useRef();
   useEffect(() => {
     let cancelled = false;
     let mounted = null;
-    loadCustomStationFBX().then(master => {
+    loadGLBStation('/models/glb/varanasi_station.glb', { targetLen, hi, en, code, bg, fg }).then(st => {
       if (cancelled || !grpRef.current) return;
-      mounted = master.clone(true);
+      mounted = st;
       grpRef.current.add(mounted);
     }).catch(() => {});
     return () => {
       cancelled = true;
       if (mounted && grpRef.current) grpRef.current.remove(mounted);
     };
-  }, []);
+  }, [hi, en, code, bg, fg, targetLen]);
   return <group ref={grpRef} position={position} />;
 }
 
@@ -613,28 +611,24 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
     modelRef.current = fallback; mount.add(fallback);
 
     if (isMetro) {
-      loadMetroTrainOBJ().then(master => {
+      const metroUrl = lineOrRoute?.id === 'aqua'
+        ? '/models/glb/metro/noida_metro_4coach.glb'
+        : '/models/glb/metro/delhi_metro_4coach.glb';
+      loadGLBTrain(metroUrl, { railHeadY: 0.36, stripeHex: lineColor, alignFrontZ: -12 }).then(realMetro => {
         if (cancelled) return;
         clear();
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.98, 0.28, 33.4), new THREE.MeshBasicMaterial({ color: lineColor }));
-        stripe.position.set(0, 1.55, 0);
-        master.add(stripe);
-        modelRef.current = master; mount.add(master);
-      }).catch(() => {});
-    } else if (trainSpec && !['vande', 'namo', 'steam', 'diesel'].includes(trainSpec.style)) {
-      // Upgrade to uploaded REAL 3D WAP-7 GLB Locomotive + REAL Coaches (1).rar GLB with matching LHB Red / ICF Blue+Yellow livery!
-      Promise.all([
-        loadWAP7LocomotiveGLB().catch(() => null),
-        loadRealCoachGLB().catch(() => null)
-      ]).then(([wap7Master, coachMaster]) => {
-        if (cancelled || (!wap7Master && !coachMaster)) return;
+        modelRef.current = realMetro; mount.add(realMetro);
+      }).catch(err => console.warn('[metro_glb] Failed to load:', metroUrl, err));
+    } else if (trainSpec) {
+      const railUrl = trainSpec.glbUrl || '/models/glb/trains/wap7_lhb_full_rake.glb';
+      loadGLBTrain(railUrl, { railHeadY: 0.36, alignFrontZ: -12 }).then(realRake => {
+        if (cancelled) return;
         clear();
-        const realRake = buildIndianRailRake(trainSpec, wap7Master, coachMaster);
         modelRef.current = realRake; mount.add(realRake);
-      });
+      }).catch(err => console.warn('[rail_glb] Failed to load:', railUrl, err));
     }
     return () => { cancelled = true; clear(); };
-  }, [isMetro, lineColor, trainSpec?.id]);
+  }, [isMetro, lineColor, lineOrRoute?.id, trainSpec?.id, trainSpec?.glbUrl]);
 
   useEffect(() => {
     phys.current = {
@@ -913,21 +907,22 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
     }
     if (C.hornTrigger) { C.hornTrigger = false; playTrainHorn(); }
 
+    const fz = modelRef.current?.userData?.frontZ ?? (isMetro ? -18.2 : -10.6);
     if (camMode === 'cabin') {
-      camera.position.set(P.x, isMetro ? 2.15 : 2.55, P.z - (isMetro ? 18.2 : 10.6));
-      camera.lookAt(P.x, 0.35, P.z - 54);
+      camera.position.set(P.x, isMetro ? 2.45 : 2.75, P.z + fz + 0.8);
+      camera.lookAt(P.x, 0.65, P.z + fz - 46);
     } else if (camMode === 'chase') {
-      camera.position.lerp(new THREE.Vector3(P.x + 9.5, 11.2, P.z + 36), clamp(dt * 5, 0, 1));
+      camera.position.lerp(new THREE.Vector3(P.x + 11.5, 12.2, P.z + 36), clamp(dt * 5, 0, 1));
       camera.lookAt(P.x, 2.6, P.z - 14);
     } else if (camMode === 'side') {
       camera.position.lerp(new THREE.Vector3(P.x + 28, 5.8, P.z + 6), clamp(dt * 5, 0, 1));
       camera.lookAt(P.x, 2.4, P.z - 4);
     } else if (camMode === 'front') {
-      camera.position.set(P.x, 2.4, P.z - (isMetro ? 22 : 16));
+      camera.position.set(P.x, 2.8, P.z + fz - 10);
       camera.lookAt(P.x, 2.4, P.z + 10);
     } else if (camMode === 'interior') {
-      camera.position.set(P.x + 0.45, 2.35, P.z + 8);
-      camera.lookAt(P.x, 2.2, P.z - 26);
+      camera.position.set(P.x + 0.45, 2.35, P.z + fz + 14);
+      camera.lookAt(P.x, 2.2, P.z + fz - 22);
     }
 
     if (t - lastHud.current > 0.08) {
@@ -1087,13 +1082,17 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
               <sphereGeometry args={[0.38, 12, 12]} />
               <meshBasicMaterial ref={el => { sigMatsRef.current[idx] = el; }} color={0x22c55e} />
             </mesh>
-            {/* Classic Heritage Red-Sandstone & Clock-Dome Junction Building on Major Stations! */}
-            {!isMetro && (idx === 0 || idx === 1 || idx === stations.length - 1) && (
-              <HeritageJunctionBuilding z={0} />
-            )}
-            {/* Uploaded Real 3D Railway Station Model (Railway+station+model+non+poly.fbx) */}
-            {!isMetro && (idx === 0 || idx === 2) && (
-              <CustomUploadedStation position={[24, 0, 0]} />
+            {/* Real Uploaded 3D Station GLB (varanasi_station.glb) dynamically renamed to EVERY station's Hindi+English name! */}
+            {(idx === 0 || idx === 1 || idx === stations.length - 1 || (!isMetro && idx % 3 === 0)) && (
+              <CustomUploadedStation
+                position={[isMetro ? 22 : 24, isMetro ? -8.4 : 0, 0]}
+                targetLen={isMetro ? 72 : 98}
+                hi={st.hi || st.en}
+                en={st.en}
+                code={(st.en || 'ST').slice(0, 4).toUpperCase()}
+                bg={isMetro ? lineColor : '#facc15'}
+                fg={isMetro ? '#ffffff' : '#111827'}
+              />
             )}
             {/* Green Stop & Passenger Entry/Exit Boarding Zone */}
             <GreenStopZone stationIdx={idx} activeRef={activeRef} />

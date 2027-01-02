@@ -12,6 +12,7 @@ import { Environment, Sky, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { getTextureSet } from '../engine/textures.js';
 import { makeIndianPerson, makeAutoRickshaw, makeDelhiTaxi, buildCoachBus, disposeObject3D } from '../engine/carFactory.js';
+import { loadGLBStation, loadGLBTrain, loadGLBVehicle } from '../engine/glbHub.js';
 import { VEHICLE_EDITIONS } from '../data/catalog.js';
 
 function makeBoard(w, h, bg, border, l1, l2, fg1 = '#111827', fg2 = '#1e293b') {
@@ -74,6 +75,67 @@ function makeLedDisplay(st) {
   ctx.fillText(st.trains[2], 24, 162);
   const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace;
   return tx;
+}
+
+function RealGLBStationBuilding({ station }) {
+  const grpRef = useRef();
+  useEffect(() => {
+    let cancelled = false;
+    let mounted = null;
+    loadGLBStation('/models/glb/varanasi_station.glb', {
+      targetLen: 120,
+      hi: station.hi,
+      en: station.en,
+      code: station.code,
+      bg: '#facc15',
+      fg: '#111827'
+    }).then(st => {
+      if (cancelled || !grpRef.current) return;
+      mounted = st;
+      grpRef.current.add(mounted);
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+      if (mounted && grpRef.current) grpRef.current.remove(mounted);
+    };
+  }, [station.id, station.hi, station.en, station.code]);
+  return <group ref={grpRef} position={[-26, 0, 0]} />;
+}
+
+function RealStationTrainGLB({ url, position, maxLength = 88 }) {
+  const grpRef = useRef();
+  useEffect(() => {
+    let cancelled = false;
+    let mounted = null;
+    loadGLBTrain(url, { maxLength, railHeadY: 0.34 }).then(tr => {
+      if (cancelled || !grpRef.current) return;
+      mounted = tr;
+      grpRef.current.add(mounted);
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+      if (mounted && grpRef.current) grpRef.current.remove(mounted);
+    };
+  }, [url, maxLength]);
+  return <group ref={grpRef} position={position} />;
+}
+
+function RealForecourtBusGLB({ position }) {
+  const grpRef = useRef();
+  useEffect(() => {
+    let cancelled = false;
+    let mounted = null;
+    loadGLBVehicle('/models/glb/intercity_bus.glb', 11.4, 0x0c88cc, true).then(b => {
+      if (cancelled || !grpRef.current) return;
+      mounted = b;
+      grpRef.current.add(mounted);
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+      if (mounted && grpRef.current) grpRef.current.remove(mounted);
+    };
+  }, []);
+  return <group ref={grpRef} position={position} rotation={[0, Math.PI, 0]} />;
 }
 
 // Train Rake Builder for PF 1 (Vande Bharat), PF 2 (WAP-7 + LHB), PF 3 (ICF Passing)
@@ -162,12 +224,10 @@ function VaranasiWorld({ camPreset, station }) {
     }
     actorsRef.current = actors;
 
-    // Forecourt Indian Autos, Delhi/UP Taxi & NCR Coach Bus outside main BSB entrance!
+    // Forecourt Indian Autos & Delhi/UP Taxi (real GLB coach bus mounted separately below!)
     const a1 = makeAutoRickshaw(); a1.position.set(-28, 0.08, -16); a1.rotation.y = Math.PI / 2; g.add(a1);
     const a2 = makeAutoRickshaw(); a2.position.set(-28, 0.08, -9); a2.rotation.y = Math.PI / 2; g.add(a2);
     const t1 = makeDelhiTaxi(); t1.position.set(-28, 0.08, 4); t1.rotation.y = Math.PI / 2; g.add(t1);
-    const bus = buildCoachBus(VEHICLE_EDITIONS.find(e => e.id === 'bus_siddhi') || VEHICLE_EDITIONS[8]);
-    bus.root.position.set(-34, 0.08, 22); bus.root.rotation.y = Math.PI; g.add(bus.root);
 
     return () => { actorsRef.current = []; while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
   }, []);
@@ -221,35 +281,14 @@ function VaranasiWorld({ camPreset, station }) {
         <meshStandardMaterial map={tex.asphalt} roughness={0.9} />
       </mesh>
 
-      {/* ============ GRAND HERITAGE VARANASI JUNCTION (BSB) MAIN BUILDING ============ */}
-      <group position={[-14, 0, 0]}>
-        {/* Main Terracotta Red & Cream Facade */}
-        <mesh position={[0, 6.2, 0]} castShadow receiveShadow><boxGeometry args={[14, 12.4, 72]} /><primitive object={redBrick} attach="material" /></mesh>
-        {/* Cream Horizontal Moldings & Parapet */}
-        <mesh position={[0, 12.8, 0]}><boxGeometry args={[15.2, 1.4, 73.2]} /><primitive object={creamMat} attach="material" /></mesh>
-        <mesh position={[0, 6.2, 0]}><boxGeometry args={[14.5, 0.7, 72.5]} /><primitive object={creamMat} attach="material" /></mesh>
-        {/* Grand Central Entrance Portico (facing city forecourt -X!) */}
-        <mesh position={[-9.5, 4.5, 0]} castShadow><boxGeometry args={[8.5, 9.0, 22]} /><primitive object={creamMat} attach="material" /></mesh>
-        <mesh position={[-10.2, 9.8, 0]}><boxGeometry args={[9.4, 1.8, 24]} /><primitive object={redBrick} attach="material" /></mesh>
-        {/* Heritage Crown Signage in Hindi + English */}
-        <mesh position={[-14.2, 10.6, 0]} rotation={[0, -Math.PI / 2, 0]}>
-          <planeGeometry args={[21, 4.6]} />
-          <meshBasicMaterial map={facadeSign} />
-        </mesh>
-        {/* Twin Iconic Chhatri Dome Towers */}
-        {[-26, 26].map(tz => (
-          <group key={tz} position={[0, 13.5, tz]}>
-            <mesh position={[0, 2.8, 0]}><boxGeometry args={[9.5, 5.6, 9.5]} /><primitive object={creamMat} attach="material" /></mesh>
-            <mesh position={[0, 7.6, 0]}><sphereGeometry args={[4.6, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2]} /><primitive object={redBrick} attach="material" /></mesh>
-            <mesh position={[0, 12.6, 0]}><cylinderGeometry args={[0.14, 0.28, 2.8, 8]} /><meshStandardMaterial color="#facc15" metalness={0.8} /></mesh>
-          </group>
-        ))}
-        {/* Illuminated Digital Departure LED Board */}
-        <mesh position={[-7.15, 3.8, 18]} rotation={[0, -Math.PI / 2, 0]}>
-          <planeGeometry args={[12.5, 4.6]} />
-          <meshBasicMaterial map={ledTex} />
-        </mesh>
-      </group>
+      {/* ============ REAL UPLOADED 3D STATION GLB (dynamically renamed per station!) ============ */}
+      <RealGLBStationBuilding station={station} />
+      <RealForecourtBusGLB position={[-52, 0.08, 22]} />
+      {/* Illuminated Digital Departure LED Board on Forecourt */}
+      <mesh position={[-42, 3.8, 18]} rotation={[0, -Math.PI / 2, 0]}>
+        <planeGeometry args={[12.5, 4.6]} />
+        <meshBasicMaterial map={ledTex} />
+      </mesh>
 
       {/* ============ PLATFORMS 1, 2, 3, 4 & NUMBER BOARDS ============ */}
       {[
@@ -318,11 +357,11 @@ function VaranasiWorld({ camPreset, station }) {
         </React.Fragment>
       ))}
 
-      {/* ============ PARKED & PASSING INDIAN RAILWAYS TRAINS ============ */}
-      <StationTrain type="vande" position={[6, 0.3, 4]} />
-      <StationTrain type="lhb" position={[15, 0.3, 12]} />
-      <group ref={passTrainRef} position={[29, 0.3, 45]}>
-        <StationTrain type="icf" position={[0, 0, 0]} />
+      {/* ============ REAL GLB PARKED & PASSING INDIAN RAILWAYS TRAINS ============ */}
+      <RealStationTrainGLB url="/models/glb/trains/vande_bharat_train.glb" position={[6, 0, 4]} maxLength={74} />
+      <RealStationTrainGLB url="/models/glb/trains/wap7_lhb_full_rake.glb" position={[15, 0, 12]} maxLength={96} />
+      <group ref={passTrainRef} position={[29, 0, 45]}>
+        <RealStationTrainGLB url="/models/glb/trains/icf_wap4_full_rake.glb" position={[0, 0, 0]} maxLength={96} />
       </group>
 
       {/* Animated Passengers, Vendors, Auto-Rickshaws, Taxi & Coach Bus */}

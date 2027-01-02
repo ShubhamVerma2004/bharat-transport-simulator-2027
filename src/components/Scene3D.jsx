@@ -15,8 +15,7 @@ import {
 } from '../data/catalog.js';
 import { getTextureSet } from '../engine/textures.js';
 import { buildSculptedVehicle, buildCoachBus, makeCar, makeAutoRickshaw, makeDelhiTaxi, makeCargoTruck, disposeObject3D } from '../engine/carFactory.js';
-import { loadUploadedBusOBJ } from '../engine/objBusLoader.js';
-import { loadMetroTrainOBJ } from '../engine/metroTrainLoader.js';
+import { loadGLBVehicle, loadGLBTrain } from '../engine/glbHub.js';
 import { updateEngineAudio, updateVehicleLoop, stopAllLoops, playClick, playCrash, playChime, getAudioBlinkTick, setAudioBlinkTick } from '../engine/audio.js';
 import { BUS_STOPS, FUEL_STATIONS, TAXI_STANDS, createPassengerForStop } from '../data/transit.js';
 import { RAILWAY } from '../data/railway.js';
@@ -338,7 +337,7 @@ function DelhiNCRWorld({ tex, signalsRef }) {
     });
     trainsRef.current = trains;
 
-    loadMetroTrainOBJ()
+    loadGLBTrain('/models/glb/metro/delhi_metro_4coach.glb', { maxLength: 36, railHeadY: 0.35 })
       .then(master => {
         if (metroDisposed) return;
         trains.forEach((tr, idx) => {
@@ -347,7 +346,7 @@ function DelhiNCRWorld({ tex, signalsRef }) {
           tr.mesh.add(clone);
         });
       })
-      .catch(err => console.warn('[metro_ks3010] Failed to load OBJ:', err));
+      .catch(err => console.warn('[metro_glb] Failed to load GLB:', err));
 
     // Multi-Part Glass Curtain-Wall Skyscrapers (from shared BUILDINGS array!)
     BUILDINGS.forEach(([x, z, w, d, h, si]) => {
@@ -763,19 +762,22 @@ function ActivePlayerAndCamera({ appState, inputRef, trafficRef, playerRef, sign
         carObjRef.current = { root, chassis: m, wheels: [], steerPivots: [], steerPivot: null, brakeLMat: null, tailMat: null, indFL: null, indFR: null, nitroFlames: [], glassMat: null };
         mount.add(root);
       });
-    } else if (ed.modelObjUrl) {
-      // Load real uploaded Bus.rar (bus.obj + bus.mtl + 13 textures) seamlessly!
-      loadUploadedBusOBJ()
-        .then(objBus => {
-          if (cancelled) { disposeObject3D(objBus.root); return; }
+    } else if (ed.glbUrl) {
+      // Load real uploaded GLB car / SUV / taxi / PCR / van / ambulance / intercity bus!
+      loadGLBVehicle(ed.glbUrl, isBus ? 11.4 : ed.halfL * 2.0, appState.paintHex ?? ed.paint, isBus)
+        .then(glbVeh => {
+          if (cancelled) { disposeObject3D(glbVeh); return; }
           disposeOld();
-          carObjRef.current = objBus;
-          mount.add(objBus.root);
+          carObjRef.current = {
+            ...glbVeh.userData,
+            root: glbVeh
+          };
+          mount.add(glbVeh);
         })
-        .catch(err => console.warn('[bus_custom] Failed to load uploaded OBJ:', err));
+        .catch(err => console.warn('[glb_vehicle] Failed to load:', ed.glbUrl, err));
     }
     return () => { cancelled = true; disposeOld(); };
-  }, [ed.id, ed.modelObjUrl, customGlbUrl]);
+  }, [ed.id, ed.glbUrl, customGlbUrl]);
 
   useEffect(() => {
     if (carObjRef.current?.setPaintColor) carObjRef.current.setPaintColor(appState.paintHex);

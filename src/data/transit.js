@@ -110,6 +110,13 @@ export const VEHICLE_PRICES = {
   connaught: 4200,
   metro: 3000,
   horizon: 2400,
+  orig_suv: 0,
+  mid_suv: 1800,
+  mini_city: 0,
+  city_taxi: 0,
+  police_patrol: 2200,
+  city_van: 900,
+  city_amb: 1400,
   bus_dtc: 1500,
   bus_volvo: 3800,
   bus_green: 2600
@@ -166,7 +173,7 @@ export function buildInitialQueues() {
 
 export const DEFAULT_CAREER = {
   money: 1800,
-  ownedVehicles: ['bus_custom', 'aurelia', 'bus_siddhi'],
+  ownedVehicles: ['bus_custom', 'aurelia', 'bus_siddhi', 'orig_suv', 'mini_city', 'city_taxi'],
   upgrades: { engine: 0, brakes: 0, tank: 0, comfort: 0 },
   totalPassengers: 0,
   totalDropped: 0,
