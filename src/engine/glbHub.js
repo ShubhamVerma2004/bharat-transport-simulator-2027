@@ -422,6 +422,14 @@ export async function loadGLBBridge(url = '/models/glb/railway_bridge_scene.glb'
   const wrapper = new THREE.Group();
   wrapper.position.set(centerX, 0, 0);
   wrapper.add(pivot);
+  // Make river & canyon base visible even from afar
+  const river = new THREE.Mesh(
+    new THREE.PlaneGeometry(360, 152),
+    new THREE.MeshPhysicalMaterial({ color: 0x0284c7, roughness: 0.14, metalness: 0.35, clearcoat: 0.9 })
+  );
+  river.rotation.x = -Math.PI / 2;
+  river.position.set(0, -8.8, 0);
+  wrapper.add(river);
   wrapper.userData = { sharedCache: true, isRealGLB: true };
   return wrapper;
 }

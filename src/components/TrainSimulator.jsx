@@ -175,7 +175,7 @@ function buildIndianRailRake(trainSpec, realLocoMaster = null, realCoachMaster =
 }
 
 // Rich Full Delhi NCR City (for Metro) OR Indian Villages/Fields/Towns (for Railways)!
-function CorridorScenery({ isMetro, totalLen, tex, lineColor }) {
+function CorridorScenery({ isMetro, totalLen, tex, lineColor, bridgeZs = [] }) {
   const grpRef = useRef();
 
   useEffect(() => {
@@ -185,6 +185,7 @@ function CorridorScenery({ isMetro, totalLen, tex, lineColor }) {
     const neemMat = new THREE.MeshStandardMaterial({ map: tex.leafNeem, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.86 });
     const lampMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72 });
     const lampGlow = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
+    const nearBridge = z => bridgeZs.some(bz => Math.abs(z - bz) < 92);
 
     const addTree = (tx, tz, scale = 1, baseY = 0) => {
       const t = new THREE.Group(); t.position.set(tx, baseY, tz); t.scale.setScalar(scale);
@@ -245,8 +246,9 @@ function CorridorScenery({ isMetro, totalLen, tex, lineColor }) {
       strip.position.set(0, -0.35, -totalLen / 2 + 120); g.add(strip);
     } else {
       // === FULL INDIAN RAILWAYS COUNTRYSIDE, FIELDS, VILLAGES, TREES & TOWNS ===
-      // Lush green paddy & golden mustard/wheat agricultural field strips
+      // Lush green paddy & golden mustard/wheat agricultural field strips (skip river bridge canyons!)
       for (let z = 120; z > -totalLen + 40; z -= 88) {
+        if (nearBridge(z)) continue;
         [-1, 1].forEach((side, si) => {
           const isGold = ((Math.abs(Math.round(z)) + si) % 2 === 0);
           const field = new THREE.Mesh(new THREE.PlaneGeometry(78, 76), new THREE.MeshStandardMaterial({ color: isGold ? 0xca8a04 : 0x4d7c0f, roughness: 0.98 }));
@@ -269,9 +271,10 @@ function CorridorScenery({ isMetro, totalLen, tex, lineColor }) {
           addTree(side * (24 + (Math.abs(z) % 12)), z - 22, 0.92, 0);
         });
       }
-      // Rolling distant hills on left & right horizon
+      // Rolling distant hills on left & right horizon (skip open bridge river canyons!)
       const hillMat = new THREE.MeshStandardMaterial({ color: 0x5c7042, roughness: 0.98 });
       for (let z = 60; z > -totalLen; z -= 240) {
+        if (nearBridge(z)) continue;
         [-1, 1].forEach(side => {
           const hill = new THREE.Mesh(new THREE.ConeGeometry(120, 56 + (Math.abs(z) % 28), 8), hillMat);
           hill.position.set(side * 220, 26, z); g.add(hill);
@@ -431,6 +434,22 @@ function RailwayRiverBridge({ z }) {
     };
   }, []);
   return <group ref={grpRef} position={[0, 0, z]} />;
+}
+
+// Compute ground plane strips leaving clean open river canyons around every RailwayRiverBridge!
+function buildGroundSegments(zStart, zEnd, bridgeZs, halfGap = 76) {
+  if (!bridgeZs.length) return [[zStart, zEnd]];
+  const sorted = [...bridgeZs].sort((a, b) => b - a); // descending Z (from +180 toward -totalLen)
+  const segs = [];
+  let cur = zStart;
+  for (const bz of sorted) {
+    const gapHi = bz + halfGap;
+    const gapLo = bz - halfGap;
+    if (cur > gapHi) segs.push([cur, gapHi]);
+    cur = Math.min(cur, gapLo);
+  }
+  if (cur > zEnd) segs.push([cur, zEnd]);
+  return segs;
 }
 
 // Classic Indian Railways Heritage Junction Station Building (Red Sandstone + Cream + Clock Dome!)
@@ -594,6 +613,18 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
     [stations.length]
   );
   const totalLen = (stations.length - 1) * STATION_SPACING + 420;
+  // Open river bridge Z positions placed cleanly OUTSIDE the 744m connected station decks!
+  const bridgeZs = useMemo(() => {
+    if (isMetro) return [];
+    const arr = [];
+    if (stations.length >= 2) arr.push(-Math.round(STATION_SPACING * 1.5)); // -510 (clear of Stn 0 [-420..+324] & Stn 3 [-1440..-696]!)
+    if (stations.length >= 6) arr.push(-Math.round(STATION_SPACING * 4.5)); // -1530
+    return arr;
+  }, [isMetro, stations.length]);
+  const groundSegments = useMemo(
+    () => buildGroundSegments(300, -totalLen - 60, bridgeZs, 76),
+    [totalLen, bridgeZs]
+  );
   const lineColor = isMetro ? (lineOrRoute?.color || '#eab308') : '#c21807';
   const maxKmh = isMetro ? (lineOrRoute?.maxKmh || 80) : Math.min(trainSpec?.topKmh || 130, lineOrRoute?.maxKmh || 140);
   const capacity = isMetro ? 1200 : (trainSpec?.cat === 'freight' ? 0 : 720);
@@ -976,11 +1007,13 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
 
   return (
     <group>
-      {/* Textured Ground Terrain (City concrete under elevated Metro, lush grass for Railways!) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, isMetro ? -8.52 : -0.04, -totalLen / 2 + 120]} receiveShadow>
-        <planeGeometry args={[620, totalLen + 360]} />
-        <meshStandardMaterial map={isMetro ? tex.concrete : tex.grass} roughness={0.96} />
-      </mesh>
+      {/* Ground Terrain split into segments leaving clean open RIVER CANYONS under every bridge! */}
+      {groundSegments.map(([zHi, zLo], gi) => (
+        <mesh key={gi} rotation={[-Math.PI / 2, 0, 0]} position={[0, isMetro ? -8.52 : -0.04, (zHi + zLo) / 2]} receiveShadow>
+          <planeGeometry args={[620, Math.max(10, zHi - zLo)]} />
+          <meshStandardMaterial map={isMetro ? tex.concrete : tex.grass} roughness={0.96} />
+        </mesh>
+      ))}
 
       {/* Textured Crushed-Granite Ballast Bed (both tracks!) */}
       <mesh position={[2.3, 0.08, -totalLen / 2 + 120]} receiveShadow>
@@ -1032,7 +1065,7 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
       ))}
 
       {/* Rich Full Surroundings (NCR Skyscrapers + Road for Metro | Villages/Fields/Hills + River Bridges for Railways!) */}
-      <CorridorScenery isMetro={isMetro} totalLen={totalLen} tex={tex} lineColor={lineColor} />
+      <CorridorScenery isMetro={isMetro} totalLen={totalLen} tex={tex} lineColor={lineColor} bridgeZs={bridgeZs} />
       <AmbientCorridorTraffic
         isMetro={isMetro}
         totalLen={totalLen}
@@ -1042,13 +1075,8 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
         activeRef={activeRef}
       />
 
-      {/* Iconic Red-Oxide Steel Truss Railway River Bridges along the route! */}
-      {!isMetro && (
-        <>
-          <RailwayRiverBridge z={-Math.round(STATION_SPACING * 0.5)} />
-          {stations.length > 2 && <RailwayRiverBridge z={-Math.round(STATION_SPACING * 2.5)} />}
-        </>
-      )}
+      {/* Real Uploaded 3D Steel-Truss Railway River Bridges in open river canyons! */}
+      {!isMetro && bridgeZs.map(bz => <RailwayRiverBridge key={bz} z={bz} />)}
 
       {/* Curved Arched Ribbed Underground Metro Tunnel (matching reference photo!) */}
       {isMetro && (
