@@ -14,7 +14,7 @@ import { Environment, Sky, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { clamp, lerp } from '../data/catalog.js';
 import { getTextureSet } from '../engine/textures.js';
-import { loadGLBTrain, loadGLBStation, loadGLBPassenger } from '../engine/glbHub.js';
+import { loadGLBTrain, loadGLBStation, loadGLBPassenger, loadGLBBridge } from '../engine/glbHub.js';
 import { getTrainLivery } from '../engine/coachLoader.js';
 import { disposeObject3D, makeAutoRickshaw, makeCar } from '../engine/carFactory.js';
 import {
@@ -411,55 +411,26 @@ function DiamondCrossover({ z }) {
   );
 }
 
-// Iconic Indian Railways Steel Truss Girder Bridge spanning a shimmering River!
+// Real Uploaded 3D Steel-Truss Railway River Bridge (railway_bridge_scene.glb)
+// Replaces old procedural steel box trusses completely!
 function RailwayRiverBridge({ z }) {
-  const steelMat = useMemo(() => new THREE.MeshStandardMaterial({ color: 0x7c2d12, metalness: 0.65, roughness: 0.45 }), []);
-  const stoneMat = useMemo(() => new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.92 }), []);
-  const span = 128;
-  return (
-    <group position={[2.3, 0, z]}>
-      {/* Wide Blue River passing beneath the Railway Bridge */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -5.2, 0]}>
-        <planeGeometry args={[280, span - 8]} />
-        <meshPhysicalMaterial color="#0369a1" roughness={0.14} metalness={0.35} clearcoat={0.95} />
-      </mesh>
-      {/* Stone Masonry River Piers */}
-      {[-42, 0, 42].map(pz => (
-        <mesh key={pz} position={[0, -2.8, pz]} castShadow>
-          <boxGeometry args={[12.5, 5.2, 4.2]} />
-          <primitive object={stoneMat} attach="material" />
-        </mesh>
-      ))}
-      {/* Bridge Concrete Deck Slab */}
-      <mesh position={[0, -0.18, 0]}><boxGeometry args={[11.2, 0.55, span]} /><primitive object={stoneMat} attach="material" /></mesh>
-      {/* Classic Red-Oxide Steel Through-Truss Side Girders & Overhead Braces */}
-      {[-5.3, 5.3].map(gx => (
-        <group key={gx} position={[gx, 0, 0]}>
-          <mesh position={[0, 7.6, 0]}><boxGeometry args={[0.45, 0.55, span]} /><primitive object={steelMat} attach="material" /></mesh>
-          <mesh position={[0, 0.35, 0]}><boxGeometry args={[0.5, 0.55, span]} /><primitive object={steelMat} attach="material" /></mesh>
-          {Array.from({ length: 9 }, (_, i) => {
-            const pz = -56 + i * 14;
-            return (
-              <React.Fragment key={i}>
-                <mesh position={[0, 4.0, pz]}><boxGeometry args={[0.38, 7.6, 0.38]} /><primitive object={steelMat} attach="material" /></mesh>
-                {i < 8 && (
-                  <>
-                    <mesh position={[0, 4.0, pz + 7]} rotation={[Math.PI * 0.28, 0, 0]}>
-                      <boxGeometry args={[0.26, 9.8, 0.26]} /><primitive object={steelMat} attach="material" />
-                    </mesh>
-                  </>
-                )}
-              </React.Fragment>
-            );
-          })}
-        </group>
-      ))}
-      {/* Overhead Cross-Portal Bracing */}
-      {[-42, -14, 14, 42].map(bz => (
-        <mesh key={bz} position={[0, 7.6, bz]}><boxGeometry args={[11.0, 0.42, 0.42]} /><primitive object={steelMat} attach="material" /></mesh>
-      ))}
-    </group>
-  );
+  const grpRef = useRef();
+  useEffect(() => {
+    const g = grpRef.current;
+    if (!g) return;
+    let cancelled = false;
+    let mounted = null;
+    loadGLBBridge('/models/glb/railway_bridge_scene.glb', { centerX: 2.3, railY: 0.0 }).then(br => {
+      if (cancelled) return;
+      mounted = br;
+      g.add(br);
+    }).catch(err => console.warn('[bridge_glb] Failed to load:', err));
+    return () => {
+      cancelled = true;
+      if (mounted && g) g.remove(mounted);
+    };
+  }, []);
+  return <group ref={grpRef} position={[0, 0, z]} />;
 }
 
 // Classic Indian Railways Heritage Junction Station Building (Red Sandstone + Cream + Clock Dome!)

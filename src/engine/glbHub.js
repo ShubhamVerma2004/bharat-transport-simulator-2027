@@ -387,3 +387,41 @@ export async function loadGLBPassenger(variantIdx = 0, { height = null, outfitHe
   };
   return wrapper;
 }
+
+/**
+ * Loads railway_bridge_scene.glb (143m real steel-truss river bridge!).
+ * Hides the static baked `train` mesh so player/AI trains pass straight through!
+ * Rotates X -> Z, widens slightly across X so BOTH double-tracks (0.0m & 4.6m)
+ * sit cleanly inside the truss girders, and aligns rail deck flush at y = 0.36.
+ */
+export async function loadGLBBridge(url = '/models/glb/railway_bridge_scene.glb', { centerX = 2.3, railY = 0.0 } = {}) {
+  const master = await loadRawGLTF(url);
+  const clone = master.clone(true);
+
+  clone.traverse(obj => {
+    const nm = (obj.name || '').toLowerCase();
+    if (nm === 'train' || nm.startsWith('train_')) {
+      obj.visible = false;
+      return;
+    }
+    if (obj.isMesh) {
+      obj.castShadow = false;
+      obj.receiveShadow = true;
+    }
+  });
+
+  // Bridge spans X=[-22..121] (center ~49.5); rotate +PI/2 so it spans along Z!
+  const pivot = new THREE.Group();
+  clone.rotation.y = Math.PI / 2;
+  clone.position.set(0, railY, 49.4);
+  pivot.add(clone);
+
+  // Widen gently across X (1.42x) so both 0.0m & 4.6m tracks fit cleanly inside the truss!
+  pivot.scale.set(1.42, 1.08, 1.0);
+
+  const wrapper = new THREE.Group();
+  wrapper.position.set(centerX, 0, 0);
+  wrapper.add(pivot);
+  wrapper.userData = { sharedCache: true, isRealGLB: true };
+  return wrapper;
+}
