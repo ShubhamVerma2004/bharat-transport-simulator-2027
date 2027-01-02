@@ -907,22 +907,24 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
     }
     if (C.hornTrigger) { C.hornTrigger = false; playTrainHorn(); }
 
-    const fz = modelRef.current?.userData?.frontZ ?? (isMetro ? -18.2 : -10.6);
+    const fz = modelRef.current?.userData?.frontZ ?? (isMetro ? -12.0 : -12.0);
     if (camMode === 'cabin') {
-      camera.position.set(P.x, isMetro ? 2.45 : 2.75, P.z + fz + 0.8);
-      camera.lookAt(P.x, 0.65, P.z + fz - 46);
+      // Positioned cleanly OUTSIDE the front windshield nose so zero opaque body mesh blocks the view!
+      camera.position.set(P.x, isMetro ? 2.65 : 3.15, P.z + fz - 0.65);
+      camera.lookAt(P.x, isMetro ? 1.05 : 1.35, P.z + fz - 62);
     } else if (camMode === 'chase') {
       camera.position.lerp(new THREE.Vector3(P.x + 11.5, 12.2, P.z + 36), clamp(dt * 5, 0, 1));
-      camera.lookAt(P.x, 2.6, P.z - 14);
+      camera.lookAt(P.x, 2.6, P.z + fz + 8);
     } else if (camMode === 'side') {
-      camera.position.lerp(new THREE.Vector3(P.x + 28, 5.8, P.z + 6), clamp(dt * 5, 0, 1));
-      camera.lookAt(P.x, 2.4, P.z - 4);
+      camera.position.lerp(new THREE.Vector3(P.x + 28, 6.2, P.z + fz + 22), clamp(dt * 5, 0, 1));
+      camera.lookAt(P.x, 2.4, P.z + fz + 18);
     } else if (camMode === 'front') {
-      camera.position.set(P.x, 2.8, P.z + fz - 10);
-      camera.lookAt(P.x, 2.4, P.z + 10);
+      camera.position.set(P.x + 2.2, 3.6, P.z + fz - 18);
+      camera.lookAt(P.x, 2.4, P.z + fz + 16);
     } else if (camMode === 'interior') {
-      camera.position.set(P.x + 0.45, 2.35, P.z + fz + 14);
-      camera.lookAt(P.x, 2.2, P.z + fz - 22);
+      // Elevated roof-cab panoramic driver overlook showing nose + full track ahead!
+      camera.position.set(P.x, 5.15, P.z + fz + 3.2);
+      camera.lookAt(P.x, 1.35, P.z + fz - 58);
     }
 
     if (t - lastHud.current > 0.08) {

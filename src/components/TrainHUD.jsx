@@ -153,8 +153,8 @@ export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, 
         </div>
       )}
 
-      {/* Unified Arrow-Key Hint Strip */}
-      <div className="key-hints glass" style={{ bottom: 88 }}>
+      {/* Unified Arrow-Key Hint Strip (positioned cleanly ABOVE the center speedometer arc!) */}
+      <div className="key-hints glass" style={{ bottom: 124 }}>
         <span><b>↑/W</b> Go</span>
         <span><b>↓/S</b> Rev</span>
         <span><b>←/A</b> Brake</span>
