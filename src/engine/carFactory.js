@@ -429,37 +429,3 @@ export function makeCargoTruck() {
   g.userData.tailMat = tailMat;
   return g;
 }
-
-// Detailed multi-part 3D Indian Passenger / Staff / Police figure
-export function makeIndianPerson(outfitColor = 0x2563eb, skinColor = 0xc68652, pantColor = 0x1e293b, capColor = null) {
-  const g = new THREE.Group();
-  const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.78 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: outfitColor, roughness: 0.85 });
-  const pantMat = new THREE.MeshStandardMaterial({ color: pantColor, roughness: 0.88 });
-  const hairMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.9 });
-
-  // Legs (pivot at hip for walk cycle)
-  const legGeo = new THREE.CylinderGeometry(0.085, 0.07, 0.76, 8); legGeo.translate(0, -0.38, 0);
-  const legL = new THREE.Mesh(legGeo, pantMat); legL.position.set(-0.11, 0.76, 0); legL.castShadow = true;
-  const legR = new THREE.Mesh(legGeo, pantMat); legR.position.set(0.11, 0.76, 0); legR.castShadow = true;
-  g.add(legL, legR);
-
-  // Torso (slightly tapered kurta/shirt)
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.21, 0.62, 10), shirtMat);
-  torso.position.set(0, 1.08, 0); torso.scale.set(1.12, 1, 0.78); torso.castShadow = true; g.add(torso);
-
-  // Arms
-  const armGeo = new THREE.CylinderGeometry(0.055, 0.05, 0.56, 8); armGeo.translate(0, -0.25, 0);
-  const armL = new THREE.Mesh(armGeo, shirtMat); armL.position.set(-0.26, 1.34, 0);
-  const armR = new THREE.Mesh(armGeo, shirtMat); armR.position.set(0.26, 1.34, 0);
-  g.add(armL, armR);
-
-  // Head & hair / cap
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 12), skinMat);
-  head.position.set(0, 1.56, 0); head.castShadow = true; g.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.155, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), capColor ? new THREE.MeshStandardMaterial({ color: capColor }) : hairMat);
-  hair.position.set(0, 1.59, 0); g.add(hair);
-
-  g.userData = { legL, legR, armL, armR };
-  return g;
-}

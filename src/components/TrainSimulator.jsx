@@ -14,9 +14,9 @@ import { Environment, Sky, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { clamp, lerp } from '../data/catalog.js';
 import { getTextureSet } from '../engine/textures.js';
-import { loadGLBTrain, loadGLBStation } from '../engine/glbHub.js';
+import { loadGLBTrain, loadGLBStation, loadGLBPassenger } from '../engine/glbHub.js';
 import { getTrainLivery } from '../engine/coachLoader.js';
-import { disposeObject3D, makeIndianPerson, makeAutoRickshaw, makeCar } from '../engine/carFactory.js';
+import { disposeObject3D, makeAutoRickshaw, makeCar } from '../engine/carFactory.js';
 import {
   playTrainHorn, playChime, updateVehicleLoop, stopAllLoops,
   playMetroAnnouncement, playRailAnnouncement, playMetroRush
@@ -346,10 +346,17 @@ function AmbientCorridorTraffic({ isMetro, totalLen, lineColor, lineId, playerTr
     }
     if (aiTrainRef.current) {
       aiTrainRef.current.position.z += 28 * dt;
+      // Strict rule: 1 TRACK = 1 TRAIN AT A TIME! Keep AI strictly on opposite free track.
+      const playerTrack = activeRef?.current?.track === 1 ? 1 : 0;
+      const desiredAiTrack = playerTrack === 1 ? 0 : 1;
+      const aiZ = aiTrainRef.current.position.z;
+      const playerZ = activeRef?.current?.z || 0;
+      if (aiTrackRef.current !== desiredAiTrack && Math.abs(aiZ - playerZ) > 95) {
+        aiTrackRef.current = desiredAiTrack;
+      }
       if (aiTrainRef.current.position.z > 180) {
         aiTrainRef.current.position.z = -totalLen;
-        // Always spawn on opposite track to the player so zero head-on collisions!
-        aiTrackRef.current = activeRef?.current?.track === 1 ? 0 : 1;
+        aiTrackRef.current = desiredAiTrack;
       }
       aiTrainRef.current.position.x = aiTrackRef.current === 1 ? 4.6 : 0.0;
     }
@@ -493,22 +500,25 @@ function StationCrowdAndProps({ isMetro, pfTrack = 0, stZ, stationIdx, activeRef
   useEffect(() => {
     const g = grpRef.current; if (!g) return;
     const colors = [0xe11d48, 0x2563eb, 0x16a34a, 0xf59e0b, 0x7c3aed, 0xea580c];
+    let cancelled = false;
     const actors = [];
     for (let i = 0; i < 8; i++) {
-      const p = makeIndianPerson(colors[i % colors.length], i % 2 === 0 ? 0xc68652 : 0xd69e72, 0x1e293b);
       const bx = isRight ? (stX - 1.2 - (i % 2) * 1.0) : (stX + 1.2 + (i % 2) * 1.0);
       const bz = -21 + i * 6;
-      p.position.set(bx, 1.32, bz);
-      p.rotation.y = isRight ? -Math.PI / 2 : Math.PI / 2;
-      g.add(p);
-      actors.push({ mesh: p, bx, bz, idx: i });
+      loadGLBPassenger(i + stationIdx, { outfitHex: colors[i % colors.length] }).then(p => {
+        if (cancelled) return;
+        p.position.set(bx, 1.32, bz);
+        p.rotation.y = isRight ? -Math.PI / 2 : Math.PI / 2;
+        g.add(p);
+        actors.push({ mesh: p, bx, bz, idx: i });
+      }).catch(() => {});
     }
     actorsRef.current = actors;
     if (!isMetro) {
       const a1 = makeAutoRickshaw(); a1.position.set(-14, 0.05, 8); g.add(a1);
       const a2 = makeAutoRickshaw(); a2.position.set(-14, 0.05, -8); g.add(a2);
     }
-    return () => { actorsRef.current = []; while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
+    return () => { cancelled = true; actorsRef.current = []; while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
   }, [isMetro, stX, isRight]);
 
   useFrame((state, rawDt) => {
@@ -726,31 +736,19 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
 
     const nearPlatform = stations.some((_, idx) => Math.abs(P.z - (-idx * STATION_SPACING)) < 40);
 
-    // AUTO-DRIVE automatically switches tracks at the X-crossover to reach the required PF 1 / PF 2!
-    if (C.autoDrive && !P.switchActive && needPlatformSwitch && atCrossoverEntry && !nearPlatform) {
-      C.targetTrack = targetPfTrack;
+    // 100% AUTOMATIC TRACK SWITCHING (manual switching removed!)
+    // At every X-crossover ahead of a platform change (PF 1 ↔ PF 2 every 2 stations),
+    // the switch automatically aligns & routes the train cleanly at 40 km/h!
+    if (!P.switchActive && needPlatformSwitch && atCrossoverEntry && !nearPlatform) {
+      P.switchActive = true;
+      P.switchZ = nearCrossZ;
+      P.switchFromX = P.committedTrack === 1 ? 4.6 : 0.0;
+      P.switchToTrack = targetPfTrack;
+      P.switchDir = targetPfTrack === 1 ? 'L → R' : 'R → L';
+      P.switchBlockedMsg = '';
+      P.switchMsgTimer = 0;
     }
-
-    const requestedTrack = C.targetTrack === 1 ? 1 : 0;
-
-    // Only accept a track-change command when train is AT an actual crossover switch!
-    if (!P.switchActive && requestedTrack !== P.committedTrack) {
-      if (atCrossoverEntry && !nearPlatform) {
-        P.switchActive = true;
-        P.switchZ = nearCrossZ;
-        P.switchFromX = P.committedTrack === 1 ? 4.6 : 0.0;
-        P.switchToTrack = requestedTrack;
-        P.switchDir = requestedTrack === 1 ? 'L → R' : 'R → L';
-        P.switchBlockedMsg = '';
-        P.switchMsgTimer = 0;
-      } else {
-        // Hard block: straight rails have NO switch! Keep train firmly on current track.
-        C.targetTrack = P.committedTrack;
-        const distTxt = nextCrossAheadDist !== null ? `Next X-Crossover: ${nextCrossAheadDist} m` : 'No crossover ahead';
-        P.switchBlockedMsg = `Straight track par switch nahi hai! ${distTxt}`;
-        P.switchMsgTimer = 2.6;
-      }
-    }
+    C.targetTrack = P.switchActive ? P.switchToTrack : P.committedTrack;
 
     // Follow the REAL 26m diagonal scissor crossover rail geometry!
     let switching = false;

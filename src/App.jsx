@@ -242,14 +242,8 @@ export default function App() {
       if (k === 'f' && !e.repeat) playCarHorn();
       if (k === 'o' && !e.repeat) toggleDoor();
       if ((k === 'p' || k === ' ') && !e.repeat) togglePark();
-      if (k === 'q' && !e.repeat) {
-        if (trainCtrlRef.current) updateTrainCtrl({ targetTrack: 0 });
-        toggleIndL();
-      }
-      if (k === 'e' && !e.repeat) {
-        if (trainCtrlRef.current) updateTrainCtrl({ targetTrack: 1 });
-        toggleIndR();
-      }
+      if (k === 'q' && !e.repeat) toggleIndL();
+      if (k === 'e' && !e.repeat) toggleIndR();
       if (k === 'h' && !e.repeat) toggleHazard();
       if (k === 'c' && !e.repeat) cycleCamera();
       if (k === 'v' && !e.repeat) cycleSeat();

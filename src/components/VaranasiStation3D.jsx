@@ -11,8 +11,8 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Environment, Sky, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { getTextureSet } from '../engine/textures.js';
-import { makeIndianPerson, makeAutoRickshaw, makeDelhiTaxi, buildCoachBus, disposeObject3D } from '../engine/carFactory.js';
-import { loadGLBStation, loadGLBTrain, loadGLBVehicle } from '../engine/glbHub.js';
+import { makeAutoRickshaw, makeDelhiTaxi, buildCoachBus, disposeObject3D } from '../engine/carFactory.js';
+import { loadGLBStation, loadGLBTrain, loadGLBVehicle, loadGLBPassenger } from '../engine/glbHub.js';
 import { VEHICLE_EDITIONS } from '../data/catalog.js';
 
 function makeBoard(w, h, bg, border, l1, l2, fg1 = '#111827', fg2 = '#1e293b') {
@@ -212,16 +212,19 @@ function VaranasiWorld({ camPreset, station }) {
   useEffect(() => {
     const g = crowdRef.current; if (!g) return;
     const palette = [0xe11d48, 0x2563eb, 0x16a34a, 0xf59e0b, 0x7c3aed, 0xea580c, 0x0ea5e9];
+    let cancelled = false;
     const actors = [];
     for (let i = 0; i < 18; i++) {
-      const p = makeIndianPerson(palette[i % palette.length], i % 2 === 0 ? 0xc68652 : 0xd69e72, i % 3 === 0 ? 0x1e293b : 0x3f2e21);
       const onPF1 = i < 10;
       const onPF2 = i >= 10 && i < 15;
       const px = onPF1 ? (-0.2 + (i % 3) * 1.3) : onPF2 ? (20.8 + (i % 2) * 1.4) : (-22 + (i - 15) * 4.5);
       const pz = onPF1 ? (-42 + i * 9) : onPF2 ? (-30 + (i - 10) * 14) : (-12 + (i - 15) * 10);
-      p.position.set(px, (onPF1 || onPF2) ? 1.25 : 0.08, pz);
-      g.add(p);
-      actors.push({ mesh: p, baseZ: pz, dir: i % 2 === 0 ? 1 : -1, spd: 0.9 + (i % 4) * 0.25, moving: i % 3 !== 0, phase: i * 1.1 });
+      loadGLBPassenger(i, { outfitHex: palette[i % palette.length] }).then(p => {
+        if (cancelled) return;
+        p.position.set(px, (onPF1 || onPF2) ? 1.25 : 0.08, pz);
+        g.add(p);
+        actors.push({ mesh: p, baseZ: pz, dir: i % 2 === 0 ? 1 : -1, spd: 0.9 + (i % 4) * 0.25, moving: i % 3 !== 0, phase: i * 1.1 });
+      }).catch(() => {});
     }
     actorsRef.current = actors;
 
@@ -230,7 +233,7 @@ function VaranasiWorld({ camPreset, station }) {
     const a2 = makeAutoRickshaw(); a2.position.set(-28, 0.08, -9); a2.rotation.y = Math.PI / 2; g.add(a2);
     const t1 = makeDelhiTaxi(); t1.position.set(-28, 0.08, 4); t1.rotation.y = Math.PI / 2; g.add(t1);
 
-    return () => { actorsRef.current = []; while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
+    return () => { cancelled = true; actorsRef.current = []; while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
   }, []);
 
   // Camera presets

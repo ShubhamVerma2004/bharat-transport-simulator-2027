@@ -10,7 +10,8 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BUS_STOPS, BUS_TERMINALS, TAXI_STANDS, FUEL_STATIONS, TRAFFIC_POLICE_POST } from '../data/transit.js';
-import { makeDelhiTaxi, makeAutoRickshaw, makeIndianPerson, disposeObject3D } from '../engine/carFactory.js';
+import { makeDelhiTaxi, makeAutoRickshaw, disposeObject3D } from '../engine/carFactory.js';
+import { loadGLBPassenger } from '../engine/glbHub.js';
 
 function makeBoardTex(w, h, bg, border, lines) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -145,12 +146,16 @@ function BusTerminal({ term }) {
   useEffect(() => {
     const g = staffRef.current;
     if (!g) return;
-    // Uniformed terminal staff figures
-    const s1 = makeIndianPerson(0x1d4ed8, 0xc68652, 0x0f172a, 0x1e3a8a);
-    s1.position.set(-8, 0.3, 6); g.add(s1);
-    const s2 = makeIndianPerson(0x15803d, 0xd69e72, 0x1e293b, 0x14532d);
-    s2.position.set(10, 0.3, 5); g.add(s2);
-    return () => { while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
+    let cancelled = false;
+    loadGLBPassenger(3, { outfitHex: 0x1d4ed8 }).then(s1 => {
+      if (cancelled) return;
+      s1.position.set(-8, 0.3, 6); g.add(s1);
+    }).catch(() => {});
+    loadGLBPassenger(1, { outfitHex: 0x15803d }).then(s2 => {
+      if (cancelled) return;
+      s2.position.set(10, 0.3, 5); g.add(s2);
+    }).catch(() => {});
+    return () => { cancelled = true; while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
   }, []);
 
   return (
@@ -221,12 +226,13 @@ function TaxiStand({ stand }) {
 
   useEffect(() => {
     const g = grpRef.current; if (!g) return;
+    let cancelled = false;
     const t1 = makeDelhiTaxi(); t1.position.set(-4.5, 0.04, 1.8); g.add(t1);
     const t2 = makeDelhiTaxi(); t2.position.set(1.8, 0.04, 1.8); g.add(t2);
     const a1 = makeAutoRickshaw(); a1.position.set(7.2, 0.04, 1.8); g.add(a1);
-    const p1 = makeIndianPerson(0xf59e0b, 0xc68652, 0x1e293b); p1.position.set(-1.2, 0.08, -2.1); g.add(p1);
-    const p2 = makeIndianPerson(0x7c3aed, 0xd69e72, 0x334155); p2.position.set(0.4, 0.08, -2.2); g.add(p2);
-    return () => { while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
+    loadGLBPassenger(0, { outfitHex: 0xf59e0b }).then(p1 => { if (!cancelled) { p1.position.set(-1.2, 0.08, -2.1); g.add(p1); } }).catch(() => {});
+    loadGLBPassenger(1, { outfitHex: 0x7c3aed }).then(p2 => { if (!cancelled) { p2.position.set(0.4, 0.08, -2.2); g.add(p2); } }).catch(() => {});
+    return () => { cancelled = true; while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
   }, []);
 
   return (
@@ -263,11 +269,10 @@ function PetrolStation({ station }) {
 
   useEffect(() => {
     const g = crewRef.current; if (!g) return;
-    const att1 = makeIndianPerson(0xef4444, 0xc68652, 0x0f172a, 0xb91c1c);
-    att1.position.set(-2.2, 0.1, 2.2); g.add(att1);
-    const att2 = makeIndianPerson(0xef4444, 0xd69e72, 0x0f172a, 0xb91c1c);
-    att2.position.set(4.5, 0.1, -2.2); g.add(att2);
-    return () => { while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
+    let cancelled = false;
+    loadGLBPassenger(6, { outfitHex: 0xef4444 }).then(att1 => { if (!cancelled) { att1.position.set(-2.2, 0.1, 2.2); g.add(att1); } }).catch(() => {});
+    loadGLBPassenger(2, { outfitHex: 0xef4444 }).then(att2 => { if (!cancelled) { att2.position.set(4.5, 0.1, -2.2); g.add(att2); } }).catch(() => {});
+    return () => { cancelled = true; while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
   }, []);
 
   useFrame(state => {
@@ -355,9 +360,9 @@ function TrafficPolicePost() {
   const grpRef = useRef();
   useEffect(() => {
     const g = grpRef.current; if (!g) return;
-    const cop = makeIndianPerson(0xf8fafc, 0xc68652, 0x1e3a8a, 0x1e3a8a);
-    cop.position.set(1.8, 0, 1.2); g.add(cop);
-    return () => { while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
+    let cancelled = false;
+    loadGLBPassenger(3, { outfitHex: 0xf8fafc }).then(cop => { if (!cancelled) { cop.position.set(1.8, 0, 1.2); g.add(cop); } }).catch(() => {});
+    return () => { cancelled = true; while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
   }, []);
   return (
     <group position={[TRAFFIC_POLICE_POST.x, 0, TRAFFIC_POLICE_POST.z]}>
@@ -395,36 +400,44 @@ function PassengerQueues({ queuesRef, activeStopRef }) {
         }
       }
 
-      // Add newly spawned waiting passengers
+      // Add newly spawned waiting REAL GLB passengers
       list.forEach((p, idx) => {
         let a = cur.find(x => x.uid === p.uid);
         if (!a) {
-          const mesh = makeIndianPerson(p.outfit, p.skin, idx % 2 === 0 ? 0x1e293b : 0x3f2e21);
           const off = (idx - 2) * 1.15;
           const bx = stop.x + Math.cos(stop.yaw) * off;
           const bz = stop.z - Math.sin(stop.yaw) * off;
-          mesh.position.set(bx, 0.24, bz);
-          mesh.rotation.y = stop.yaw;
-          mount.add(mesh);
-          a = { uid: p.uid, mesh, bx, bz, idx };
+          const holder = new THREE.Group();
+          holder.position.set(bx, 0.24, bz);
+          holder.rotation.y = stop.yaw;
+          mount.add(holder);
+          a = { uid: p.uid, mesh: holder, bx, bz, idx, limbs: {} };
           cur.push(a);
+          loadGLBPassenger(idx + stop.x, { outfitHex: p.outfit }).then(glb => {
+            if (!holder.parent) return;
+            holder.add(glb);
+            a.limbs = glb.userData || {};
+          }).catch(() => {});
         }
         // Subtle idle sway or walking animation towards open bus door!
         const isBoarding = active && active.stopId === stop.id && active.doorOpen;
-        const { legL, legR, armL, armR } = a.mesh.userData;
+        const { legL, legR, armL, armR } = a.limbs || {};
         if (isBoarding) {
           const tx = active.doorX, tz = active.doorZ;
           a.mesh.position.x += (tx - a.mesh.position.x) * Math.min(1, dt * 2.2);
           a.mesh.position.z += (tz - a.mesh.position.z) * Math.min(1, dt * 2.2);
           const swing = Math.sin(t * 10 + a.idx) * 0.55;
-          legL.rotation.x = swing; legR.rotation.x = -swing;
-          armL.rotation.x = -swing * 0.7; armR.rotation.x = swing * 0.7;
+          if (legL) legL.rotation.x = swing;
+          if (legR) legR.rotation.x = -swing;
+          if (armL) armL.rotation.x = -swing * 0.7;
+          if (armR) armR.rotation.x = swing * 0.7;
         } else {
           a.mesh.position.x += (a.bx - a.mesh.position.x) * Math.min(1, dt * 3);
           a.mesh.position.z += (a.bz - a.mesh.position.z) * Math.min(1, dt * 3);
-          legL.rotation.x = 0; legR.rotation.x = 0;
-          armL.rotation.x = Math.sin(t * 1.8 + a.idx) * 0.08;
-          armR.rotation.x = -Math.sin(t * 1.8 + a.idx) * 0.08;
+          if (legL) legL.rotation.x = 0;
+          if (legR) legR.rotation.x = 0;
+          if (armL) armL.rotation.x = Math.sin(t * 1.8 + a.idx) * 0.08;
+          if (armR) armR.rotation.x = -Math.sin(t * 1.8 + a.idx) * 0.08;
         }
       });
     });

@@ -314,3 +314,76 @@ export async function loadGLBStation(
   wrapper.userData = { sharedCache: true, size: size.multiplyScalar(scale) };
   return wrapper;
 }
+
+export const PASSENGER_GLB_URLS = [
+  '/models/glb/passengers/yatri_man.glb',
+  '/models/glb/passengers/yatri_girl.glb',
+  '/models/glb/passengers/09_student_ladka.glb',
+  '/models/glb/passengers/19_office_ladka.glb',
+  '/models/glb/passengers/29_tourist_ladka.glb',
+  '/models/glb/passengers/35_buzurg_ladka.glb',
+  '/models/glb/passengers/43_aam_ladka.glb',
+  '/models/glb/passengers/01_baccha_ladka.glb',
+  '/models/glb/passengers/02_baccha_ladki.glb'
+];
+
+/**
+ * Loads one of the 9 real GLB passenger models (yatri_man, yatri_girl,
+ * student, office, tourist, buzurg, aam, kid boy, kid girl).
+ * Grounds feet cleanly at y = 0, exposes legL/legR/armL/armR for walk cycles,
+ * and optionally tints outfit material (jacket/hoodie/kurti/pink).
+ */
+export async function loadGLBPassenger(variantIdx = 0, { height = null, outfitHex = null } = {}) {
+  const url = PASSENGER_GLB_URLS[Math.abs(variantIdx) % PASSENGER_GLB_URLS.length];
+  const master = await loadRawGLTF(url);
+  const clone = master.clone(true);
+
+  const tintColor = outfitHex !== null ? new THREE.Color(outfitHex) : null;
+  clone.traverse(obj => {
+    if (!obj.isMesh) return;
+    obj.castShadow = false;
+    obj.receiveShadow = true;
+    if (tintColor && obj.material) {
+      const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+      const next = mats.map(m => {
+        if (!m) return m;
+        const mn = (m.name || '').toLowerCase();
+        if (mn.includes('jacket') || mn.includes('hoodie') || mn.includes('kurti')) {
+          const cm = m.clone();
+          cm.color = tintColor.clone();
+          cm.needsUpdate = true;
+          return cm;
+        }
+        return m;
+      });
+      obj.material = Array.isArray(obj.material) ? next : next[0];
+    }
+  });
+
+  const pivot = new THREE.Group();
+  pivot.add(clone);
+  const box = computeExactBox(pivot);
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  const defaultH = url.includes('baccha') ? 1.18 : 1.72;
+  const targetH = height || defaultH;
+  const scale = targetH / Math.max(size.y, 0.001);
+
+  const wrapper = new THREE.Group();
+  pivot.scale.setScalar(scale);
+  pivot.position.set(-center.x * scale, -box.min.y * scale, -center.z * scale);
+  wrapper.add(pivot);
+
+  wrapper.userData = {
+    legL: clone.getObjectByName('legL') || null,
+    legR: clone.getObjectByName('legR') || null,
+    armL: clone.getObjectByName('armL') || null,
+    armR: clone.getObjectByName('armR') || null,
+    sharedCache: true,
+    isRealGLB: true
+  };
+  return wrapper;
+}

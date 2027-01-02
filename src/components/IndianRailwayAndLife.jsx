@@ -8,8 +8,8 @@ import * as THREE from 'three';
 import {
   RAILWAY, RAILWAY_STATIONS, HINDI_SIGNS, LOCAL_SHOPS, VILLAGE_HOUSES, SPEED_BREAKERS, PEDESTRIAN_PATHS
 } from '../data/railway.js';
-import { makeIndianPerson, makeAutoRickshaw, disposeObject3D } from '../engine/carFactory.js';
-import { loadGLBTrain } from '../engine/glbHub.js';
+import { makeAutoRickshaw, disposeObject3D } from '../engine/carFactory.js';
+import { loadGLBTrain, loadGLBPassenger } from '../engine/glbHub.js';
 import { getTextureSet } from '../engine/textures.js';
 import { playTrainHorn, playCrossingBell } from '../engine/audio.js';
 
@@ -261,17 +261,20 @@ function RailwayStation({ st }) {
 
   useEffect(() => {
     const g = staffRef.current; if (!g) return;
+    let cancelled = false;
     const count = st.isLarge ? 7 : 3;
     for (let i = 0; i < count; i++) {
-      const p = makeIndianPerson([0xe11d48, 0x2563eb, 0x16a34a, 0xf97316, 0x7c3aed][i % 5], 0xc68652, 0x1e293b);
-      p.position.set(-st.length * 0.35 + i * 7.2, 1.05, -st.width / 2 - 2.6);
-      g.add(p);
+      loadGLBPassenger(i, { outfitHex: [0xe11d48, 0x2563eb, 0x16a34a, 0xf97316, 0x7c3aed][i % 5] }).then(p => {
+        if (cancelled) return;
+        p.position.set(-st.length * 0.35 + i * 7.2, 1.05, -st.width / 2 - 2.6);
+        g.add(p);
+      }).catch(() => {});
     }
     if (st.isLarge) {
       const a1 = makeAutoRickshaw(); a1.position.set(-14, 0.05, -st.width - 7.5); g.add(a1);
       const a2 = makeAutoRickshaw(); a2.position.set(-9, 0.05, -st.width - 7.5); g.add(a2);
     }
-    return () => { while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
+    return () => { cancelled = true; while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
   }, [st]);
 
   return (
@@ -325,33 +328,39 @@ function IndianEnvironmentAndPedestrians() {
 
   useEffect(() => {
     const g = pedRef.current; if (!g) return;
+    let cancelled = false;
     const list = [];
     PEDESTRIAN_PATHS.forEach((pd, i) => {
-      const m = makeIndianPerson(pd.outfit, i % 2 === 0 ? 0xc68652 : 0xd69e72, i % 3 === 0 ? 0x1e293b : 0x3f2e21);
-      m.scale.setScalar(pd.scale || 1);
-      if (pd.axis === 'x') m.position.set(pd.x0 + 6 * (i % 3), 0.14, pd.z);
-      else m.position.set(pd.x, 0.22, pd.z0 + (pd.z1 - pd.z0) * ((i * 0.29) % 0.9));
-      g.add(m);
-      list.push({ ...pd, mesh: m, phase: i * 1.3 });
+      loadGLBPassenger(i, { outfitHex: pd.outfit, height: pd.scale ? 1.72 * pd.scale : null }).then(m => {
+        if (cancelled) return;
+        if (pd.axis === 'x') m.position.set(pd.x0 + 6 * (i % 3), 0.14, pd.z);
+        else m.position.set(pd.x, 0.22, pd.z0 + (pd.z1 - pd.z0) * ((i * 0.29) % 0.9));
+        g.add(m);
+        list.push({ ...pd, mesh: m, phase: i * 1.3 });
+      }).catch(() => {});
     });
-    // Static chatting shopkeepers / commuters at tea stall
+    // Real GLB shopkeepers / commuters at tea stall
     LOCAL_SHOPS.forEach((sh, i) => {
-      const keeper = makeIndianPerson(0xf8fafc, 0xc68652, 0x1e293b);
-      keeper.position.set(sh.x + (sh.x < 0 ? 4.5 : -4.5), 0.12, sh.z);
-      g.add(keeper);
+      loadGLBPassenger(i + 3, { outfitHex: 0xf8fafc }).then(keeper => {
+        if (cancelled) return;
+        keeper.position.set(sh.x + (sh.x < 0 ? 4.5 : -4.5), 0.12, sh.z);
+        g.add(keeper);
+      }).catch(() => {});
     });
     actorsRef.current = list;
-    return () => { while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
+    return () => { cancelled = true; actorsRef.current = []; while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
   }, []);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(0.05, rawDt);
     const t = state.clock.elapsedTime;
     actorsRef.current.forEach(a => {
-      const { legL, legR, armL, armR } = a.mesh.userData;
+      const { legL, legR, armL, armR } = a.mesh.userData || {};
       const swing = Math.sin(t * 7.5 + a.phase) * 0.45;
-      legL.rotation.x = swing; legR.rotation.x = -swing;
-      armL.rotation.x = -swing * 0.6; armR.rotation.x = swing * 0.6;
+      if (legL) legL.rotation.x = swing;
+      if (legR) legR.rotation.x = -swing;
+      if (armL) armL.rotation.x = -swing * 0.6;
+      if (armR) armR.rotation.x = swing * 0.6;
 
       if (a.axis === 'x') {
         a.mesh.position.x += a.dir * a.spd * dt;

@@ -137,25 +137,15 @@ export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, 
           <div>
             <div className="ab-eyebrow" style={{ color: tel.atCrossoverEntry ? '#4ade80' : '#fde047' }}>
               {tel.switching
-                ? `⚠ SWITCHING ON X-CROSSOVER (${tel.switchDir}) — CAUTION 40 KM/H`
-                : tel.switchBlockedMsg
-                  ? '⛔ NO CROSSOVER HERE'
-                  : tel.atCrossoverEntry && tel.needPlatformSwitch
-                    ? `⇄ SWITCH TO ${tel.targetPfTrack === 1 ? 'PF 2 (RIGHT • PRESS E)' : 'PF 1 (LEFT • PRESS Q)'}`
-                    : tel.atCrossoverEntry
-                      ? '⇄ AT X-CROSSOVER — PRESS Q (LEFT) OR E (RIGHT) TO SWITCH'
-                      : tel.needPlatformSwitch
-                        ? `⇄ NEXT STOP ${tel.targetPfTrack === 1 ? 'PF 2 (RIGHT)' : 'PF 1 (LEFT)'} — X-CROSSOVER IN ${tel.nextCrossDist ?? '--'} m`
-                        : `⇄ X-CROSSOVER AHEAD (${tel.nextCrossDist} m) — SLOW TO 40 KM/H TO SWITCH`}
+                ? `⇄ AUTO TRACK SWITCH (${tel.switchDir}) — CAUTION 40 KM/H`
+                : tel.needPlatformSwitch
+                  ? `⇄ AUTO SWITCH TO ${tel.targetPfTrack === 1 ? 'PF 2 (RIGHT)' : 'PF 1 (LEFT)'} IN ${tel.nextCrossDist ?? '--'} m`
+                  : `⇄ X-CROSSOVER AHEAD (${tel.nextCrossDist ?? '--'} m)`}
             </div>
             <div className="ab-title" style={{ fontSize: 14 }}>
               {tel.switching
-                ? `Speed Limit: 40 km/h (Crossing to ${tel.switchDir === 'L → R' ? 'RIGHT' : 'LEFT'} Track)`
-                : tel.switchBlockedMsg
-                  ? tel.switchBlockedMsg
-                  : tel.atCrossoverEntry
-                    ? `Current: ${tel.track === 1 ? 'RIGHT / PF 2' : 'LEFT / PF 1'} • Target: ${tel.targetPfTrack === 1 ? 'RIGHT / PF 2' : 'LEFT / PF 1'}`
-                    : `Har 2 station baad platform badalta hai • Prepare switch (40 km/h)`}
+                ? `Speed Limit: 40 km/h (Switching to ${tel.switchDir === 'L → R' ? 'RIGHT / PF 2' : 'LEFT / PF 1'})`
+                : `1 Track = 1 Train • Auto-switch har 2 station baad (40 km/h)`}
             </div>
           </div>
         </div>
@@ -167,8 +157,7 @@ export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, 
         <span><b>↓/S</b> Rev</span>
         <span><b>←/A</b> Brake</span>
         <span><b>→/D</b> Stop</span>
-        <span><b>Q</b> Left Track</span>
-        <span><b>E</b> Right Track</span>
+        <span><b>Track</b> Auto Switch</span>
       </div>
 
       {/* Unified Mobile & Desktop Train Layout — Left Track/Controls | Center Arc Speedometer | Right Brake/Go Pedals */}
@@ -215,20 +204,22 @@ export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, 
         </div>
 
         <div className="ref-steer-row">
-          <button
-            className={`ref-steer-btn ${(ctrl.targetTrack || 0) === 0 ? 'trk-active' : ''}`}
-            style={{ opacity: tel.atCrossoverEntry || (ctrl.targetTrack || 0) === 0 ? 1 : 0.65 }}
-            onClick={() => onCtrl({ targetTrack: 0 })}
+          <div
+            className="glass"
+            style={{
+              padding: '9px 14px',
+              borderRadius: 12,
+              fontSize: 11,
+              fontWeight: 800,
+              letterSpacing: '0.06em',
+              color: tel.switching ? '#fde047' : '#4ade80',
+              border: `1px solid ${tel.switching ? 'rgba(250,204,21,0.55)' : 'rgba(74,222,128,0.4)'}`
+            }}
           >
-            &#8644;<span>LEFT</span>
-          </button>
-          <button
-            className={`ref-steer-btn ${ctrl.targetTrack === 1 ? 'trk-active' : ''}`}
-            style={{ opacity: tel.atCrossoverEntry || ctrl.targetTrack === 1 ? 1 : 0.65 }}
-            onClick={() => onCtrl({ targetTrack: 1 })}
-          >
-            <span>RIGHT</span>&#8644;
-          </button>
+            {tel.switching
+              ? `⇄ AUTO SWITCH ${tel.switchDir}`
+              : `AUTO • ${tel.track === 1 ? 'PF 2 RIGHT' : 'PF 1 LEFT'}`}
+          </div>
         </div>
       </div>
 
