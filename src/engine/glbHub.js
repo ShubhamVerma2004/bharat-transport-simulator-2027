@@ -240,25 +240,10 @@ export async function loadGLBTrain(
   pivot.position.set(-center.x * finalScale, -box.min.y * finalScale + railHeadY, posZ);
   wrapper.add(pivot);
 
-  // Subtle front headlamp glow wired to train headlight toggle
-  const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff8dc });
-  const hl = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.24, 0.14), hlMat);
-  hl.position.set(0, railHeadY + 1.55, frontZ - 0.10);
-  wrapper.add(hl);
-
-  // Optional subtle DMRC line-color accent band along sides
-  if (stripeHex !== null) {
-    const band = new THREE.Mesh(
-      new THREE.BoxGeometry(scaledW + 0.06, 0.22, scaledLen * 0.96),
-      new THREE.MeshBasicMaterial({ color: stripeHex })
-    );
-    band.position.set(0, railHeadY + 1.68, (frontZ + rearZ) / 2);
-    wrapper.add(band);
-  }
-
+  // Keep pure original GLB geometry (no overlaid headlight box or stripe band!)
   wrapper.userData = {
     wheels: [],
-    hlMat,
+    hlMat: null,
     sharedCache: true,
     isRealGLB: true,
     length: scaledLen,

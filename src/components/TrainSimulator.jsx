@@ -323,8 +323,7 @@ function AmbientCorridorTraffic({ isMetro, totalLen, lineColor, lineId, playerTr
           ? '/models/glb/trains/wap7_lhb_full_rake.glb'
           : '/models/glb/trains/vande_bharat_train.glb');
     loadGLBTrain(url, {
-      railHeadY: 0.36,
-      stripeHex: isMetro ? lineColor : null
+      railHeadY: 0.36
     }).then(realTrain => {
       if (cancelled) return;
       loaded = realTrain;
@@ -643,14 +642,11 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
     const clear = () => { if (modelRef.current) { mount.remove(modelRef.current); disposeObject3D(modelRef.current); modelRef.current = null; } };
     clear();
 
-    const fallback = buildIndianRailRake(isMetro ? { style: 'vande', color: 0xe2e8f0, stripe: new THREE.Color(lineColor).getHex(), coaches: 4 } : trainSpec);
-    modelRef.current = fallback; mount.add(fallback);
-
     if (isMetro) {
       const metroUrl = lineOrRoute?.id === 'aqua'
         ? '/models/glb/metro/noida_metro_4coach.glb'
         : '/models/glb/metro/delhi_metro_4coach.glb';
-      loadGLBTrain(metroUrl, { railHeadY: 0.36, stripeHex: lineColor, alignFrontZ: -12 }).then(realMetro => {
+      loadGLBTrain(metroUrl, { railHeadY: 0.36, alignFrontZ: -12 }).then(realMetro => {
         if (cancelled) return;
         clear();
         modelRef.current = realMetro; mount.add(realMetro);

@@ -323,26 +323,18 @@ function DelhiNCRWorld({ tex, signalsRef }) {
     let metroDisposed = false;
     [{ tx: WORLD.METRO_X + 2.1, dir: -1, z: 60 }, { tx: WORLD.METRO_X - 2.1, dir: 1, z: -150 }].forEach(tc => {
       const tg = new THREE.Group();
-      // Temporary placeholder until real KS_3010 OBJ finishes loading (~0.3s)
-      const ph = new THREE.Group();
-      for (let c = 0; c < 2; c++) {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(2.9, 3.3, 15.5), steelMat);
-        b.position.set(0, 1.85, (c - 0.5) * 16.5); ph.add(b);
-      }
-      tg.add(ph);
-      tg.position.set(tc.tx, WORLD.METRO_Y + 1.12, tc.z);
+      tg.position.set(tc.tx, WORLD.METRO_Y + 0.92, tc.z);
       if (tc.dir > 0) tg.rotation.y = Math.PI;
       grp.add(tg);
-      trains.push({ mesh: tg, dir: tc.dir, ph });
+      trains.push({ mesh: tg, dir: tc.dir });
     });
     trainsRef.current = trains;
 
-    loadGLBTrain('/models/glb/metro/delhi_metro_4coach.glb', { maxLength: 36, railHeadY: 0.35 })
+    loadGLBTrain('/models/glb/metro/delhi_metro_4coach.glb', { railHeadY: 0.35 })
       .then(master => {
         if (metroDisposed) return;
         trains.forEach((tr, idx) => {
           const clone = idx === 0 ? master : master.clone(true);
-          tr.mesh.remove(tr.ph);
           tr.mesh.add(clone);
         });
       })
