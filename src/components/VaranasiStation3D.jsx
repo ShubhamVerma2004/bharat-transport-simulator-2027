@@ -12,7 +12,7 @@ import { Environment, Sky, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { getTextureSet } from '../engine/textures.js';
 import { makeAutoRickshaw, makeDelhiTaxi, buildCoachBus, disposeObject3D } from '../engine/carFactory.js';
-import { loadGLBStation, loadGLBTrain, loadGLBVehicle, loadGLBPassenger } from '../engine/glbHub.js';
+import { loadGLBStation, loadGLBTrain, loadGLBVehicle, loadGLBPassenger, loadGLBTrackPart } from '../engine/glbHub.js';
 import { VEHICLE_EDITIONS } from '../data/catalog.js';
 
 function makeBoard(w, h, bg, border, l1, l2, fg1 = '#111827', fg2 = '#1e293b') {
@@ -192,20 +192,47 @@ function VaranasiWorld({ camPreset, station }) {
   const ledTex = useMemo(() => makeLedDisplay(station), [station]);
   const pfSigns = useMemo(() => ['PF 1', 'PF 2', 'PF 3', 'PF 4'].map(p => makeBoard(160, 110, '#0f172a', '#fbbf24', p, 'प्लेटफ़ॉर्म', '#fbbf24', '#fff')), []);
 
-  // Instanced concrete sleepers across all 3 tracks (1 draw call!)
+  // Real GLB PSC concrete sleepers + I-beam rails across all 3 tracks!
   useEffect(() => {
-    if (!sleeperRef.current) return;
+    const g = sleeperRef.current;
+    if (!g) return;
+    let cancelled = false;
     const dm = new THREE.Object3D();
-    let idx = 0;
-    [6, 15, 29].forEach(tx => {
-      for (let i = 0; i < 120; i++) {
-        dm.position.set(tx, 0.16, -98 + i * 1.65);
-        dm.updateMatrix();
-        sleeperRef.current.setMatrixAt(idx++, dm.matrix);
-      }
-    });
-    sleeperRef.current.count = idx;
-    sleeperRef.current.instanceMatrix.needsUpdate = true;
+    const txs = [6, 15, 29];
+    loadGLBTrackPart('/models/glb/tracks/concrete_sleeper_psc.glb').then(parts => {
+      if (cancelled) return;
+      parts.forEach(part => {
+        const inst = new THREE.InstancedMesh(part.geometry, part.material, 120 * txs.length);
+        let idx = 0;
+        txs.forEach(tx => {
+          for (let i = 0; i < 120; i++) {
+            dm.position.set(tx, 0.04, -98 + i * 1.65);
+            dm.rotation.set(0, 0, 0);
+            dm.scale.set(1, 1, 1);
+            dm.updateMatrix();
+            inst.setMatrixAt(idx++, dm.matrix);
+          }
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        inst.userData = { sharedCache: true };
+        g.add(inst);
+      });
+    }).catch(() => {});
+    loadGLBTrackPart('/models/glb/tracks/rail.glb').then(parts => {
+      if (cancelled) return;
+      parts.forEach(part => {
+        txs.forEach(tx => {
+          [-0.84, 0.84].forEach(rx => {
+            const r = new THREE.Mesh(part.geometry, part.material);
+            r.position.set(tx + rx, 0.22, 0);
+            r.scale.set(1, 1, 110);
+            r.userData = { sharedCache: true };
+            g.add(r);
+          });
+        });
+      });
+    }).catch(() => {});
+    return () => { cancelled = true; while (g.children.length) g.remove(g.children[0]); };
   }, []);
 
   // Populate animated passengers, vendors, autos, taxi & coach bus on forecourt!
@@ -340,25 +367,14 @@ function VaranasiWorld({ camPreset, station }) {
         </group>
       ))}
 
-      {/* ============ 3 REAL BALLASTED BROAD-GAUGE TRACKS + OHE PORTALS ============ */}
-      <mesh position={[17.5, 0.06, 0]} receiveShadow>
-        <boxGeometry args={[34, 0.16, 220]} />
+      {/* ============ 3 REAL GLB BROAD-GAUGE TRACKS (PSC Sleepers + I-Beam Rails) ============ */}
+      <mesh position={[17.5, 0.02, 0]} receiveShadow>
+        <boxGeometry args={[34, 0.12, 220]} />
         <meshStandardMaterial map={tex.ballast} bumpMap={tex.ballastBump} bumpScale={0.14} roughness={0.96} />
       </mesh>
-      <instancedMesh ref={sleeperRef} args={[null, null, 360]}>
-        <boxGeometry args={[2.85, 0.12, 0.36]} />
-        <meshStandardMaterial color="#595047" roughness={0.92} />
-      </instancedMesh>
+      <group ref={sleeperRef} />
       {[6, 15, 29].map(tx => (
-        <React.Fragment key={tx}>
-          {[-0.84, 0.84].map(rx => (
-            <group key={rx} position={[tx + rx, 0, 0]}>
-              <mesh position={[0, 0.28, 0]}><boxGeometry args={[0.16, 0.16, 220]} /><meshStandardMaterial color="#6b442a" metalness={0.62} /></mesh>
-              <mesh position={[0, 0.38, 0]}><boxGeometry args={[0.1, 0.06, 220]} /><meshStandardMaterial color="#f1f5f9" metalness={0.95} roughness={0.15} /></mesh>
-            </group>
-          ))}
-          <mesh position={[tx, 7.2, 0]}><boxGeometry args={[0.06, 0.06, 220]} /><meshBasicMaterial color="#1f2937" /></mesh>
-        </React.Fragment>
+        <mesh key={tx} position={[tx, 7.2, 0]}><boxGeometry args={[0.06, 0.06, 220]} /><meshBasicMaterial color="#1f2937" /></mesh>
       ))}
 
       {/* ============ REAL GLB PARKED & PASSING INDIAN RAILWAYS TRAINS ============ */}

@@ -9,7 +9,7 @@ import {
   RAILWAY, RAILWAY_STATIONS, HINDI_SIGNS, LOCAL_SHOPS, VILLAGE_HOUSES, SPEED_BREAKERS, PEDESTRIAN_PATHS
 } from '../data/railway.js';
 import { makeAutoRickshaw, disposeObject3D } from '../engine/carFactory.js';
-import { loadGLBTrain, loadGLBPassenger } from '../engine/glbHub.js';
+import { loadGLBTrain, loadGLBPassenger, loadGLBTrackPart, loadGLBTrackObject } from '../engine/glbHub.js';
 import { getTextureSet } from '../engine/textures.js';
 import { playTrainHorn, playCrossingBell } from '../engine/audio.js';
 
@@ -32,47 +32,63 @@ function RailwayTrackCorridor() {
   const len = RAILWAY.X_MAX - RAILWAY.X_MIN;
   const sleeperCount = 460;
 
+  // Real GLB PSC concrete sleepers, steel I-beam rails & OHE masts along X axis!
   useEffect(() => {
-    if (!sleeperRef.current) return;
+    const g = sleeperRef.current;
+    if (!g) return;
+    let cancelled = false;
     const dm = new THREE.Object3D();
-    for (let i = 0; i < sleeperCount; i++) {
-      dm.position.set(RAILWAY.X_MIN + (i / sleeperCount) * len, 0.14, RAILWAY.TRACK_Z);
-      dm.updateMatrix();
-      sleeperRef.current.setMatrixAt(i, dm.matrix);
-    }
-    sleeperRef.current.instanceMatrix.needsUpdate = true;
-  }, [len]);
+    loadGLBTrackPart('/models/glb/tracks/concrete_sleeper_psc.glb').then(parts => {
+      if (cancelled) return;
+      parts.forEach(part => {
+        const inst = new THREE.InstancedMesh(part.geometry, part.material, sleeperCount);
+        for (let i = 0; i < sleeperCount; i++) {
+          dm.position.set(RAILWAY.X_MIN + (i / sleeperCount) * len, 0.04, RAILWAY.TRACK_Z);
+          dm.rotation.set(0, Math.PI / 2, 0);
+          dm.scale.set(1, 1, 1);
+          dm.updateMatrix();
+          inst.setMatrixAt(i, dm.matrix);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        inst.userData = { sharedCache: true };
+        g.add(inst);
+      });
+    }).catch(() => {});
+    loadGLBTrackPart('/models/glb/tracks/rail.glb').then(parts => {
+      if (cancelled) return;
+      parts.forEach(part => {
+        [-0.84, 0.84].forEach(rz => {
+          const r = new THREE.Mesh(part.geometry, part.material);
+          r.position.set(0, 0.22, RAILWAY.TRACK_Z + rz);
+          r.rotation.y = Math.PI / 2;
+          r.scale.set(1, 1, len / 2.0);
+          r.userData = { sharedCache: true };
+          g.add(r);
+        });
+      });
+    }).catch(() => {});
+    loadGLBTrackObject('/models/glb/tracks/ohe_mast_single.glb', { hideGrass: false }).then(master => {
+      if (cancelled) return;
+      for (let i = 0; i < 17; i++) {
+        const mx = -320 + i * 40;
+        if (Math.abs(mx) < 16) continue;
+        const m = i === 0 ? master : master.clone(true);
+        m.position.set(mx, 0, RAILWAY.TRACK_Z - 3.6);
+        m.rotation.y = -Math.PI / 2;
+        g.add(m);
+      }
+    }).catch(() => {});
+    return () => { cancelled = true; while (g.children.length) g.remove(g.children[0]); };
+  }, [len, sleeperCount]);
 
   return (
     <group>
-      {/* Crushed-Granite Gravel Ballast Bed (realistic PBR!) */}
-      <mesh position={[0, 0.06, RAILWAY.TRACK_Z]} receiveShadow>
-        <boxGeometry args={[len, 0.14, 5.4]} />
+      {/* Crushed-Granite Gravel Ballast Bed + Real GLB Track Kit! */}
+      <mesh position={[0, 0.02, RAILWAY.TRACK_Z]} receiveShadow>
+        <boxGeometry args={[len, 0.10, 5.4]} />
         <meshStandardMaterial map={tex.ballast} bumpMap={tex.ballastBump} bumpScale={0.12} roughness={0.96} />
       </mesh>
-      {/* Instanced Weathered Sleepers (1 draw call!) */}
-      <instancedMesh ref={sleeperRef} args={[null, null, sleeperCount]}>
-        <boxGeometry args={[0.38, 0.14, 2.85]} />
-        <meshStandardMaterial color="#595047" roughness={0.92} />
-      </instancedMesh>
-      {/* Real Steel Rails: Rusty Web + Gleaming Silver Head proud above sleepers */}
-      {[-0.84, 0.84].map(rz => (
-        <group key={rz} position={[0, 0, RAILWAY.TRACK_Z + rz]}>
-          <mesh position={[0, 0.25, 0]}><boxGeometry args={[len, 0.16, 0.16]} /><meshStandardMaterial color="#6b442a" metalness={0.62} roughness={0.55} /></mesh>
-          <mesh position={[0, 0.35, 0]}><boxGeometry args={[len, 0.05, 0.1]} /><meshStandardMaterial color="#f1f5f9" metalness={0.96} roughness={0.14} /></mesh>
-        </group>
-      ))}
-      {/* Overhead Electric (OHE) Catenary Masts & Power Wire */}
-      {Array.from({ length: 17 }, (_, i) => {
-        const mx = -320 + i * 40;
-        if (Math.abs(mx) < 16) return null;
-        return (
-          <group key={mx} position={[mx, 0, RAILWAY.TRACK_Z - 3.6]}>
-            <mesh position={[0, 4.4, 0]} castShadow><boxGeometry args={[0.32, 8.8, 0.32]} /><meshStandardMaterial color="#475569" metalness={0.7} /></mesh>
-            <mesh position={[0, 7.6, 2.0]}><boxGeometry args={[0.2, 0.2, 4.2]} /><meshStandardMaterial color="#64748b" metalness={0.75} /></mesh>
-          </group>
-        );
-      })}
+      <group ref={sleeperRef} />
       <mesh position={[0, 7.35, RAILWAY.TRACK_Z]}><boxGeometry args={[len, 0.05, 0.05]} /><meshBasicMaterial color="#1f2937" /></mesh>
       {/* Signal Cabin near NCR Junction */}
       <mesh position={[44, 3.2, RAILWAY.TRACK_Z - 7.5]} castShadow>

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bharat-transport-2027-v12';
+const CACHE_NAME = 'bharat-transport-2027-v13';
 const SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', e => {

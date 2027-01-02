@@ -15,7 +15,7 @@ import {
 } from '../data/catalog.js';
 import { getTextureSet } from '../engine/textures.js';
 import { buildSculptedVehicle, buildCoachBus, makeCar, makeAutoRickshaw, makeDelhiTaxi, makeCargoTruck, disposeObject3D } from '../engine/carFactory.js';
-import { loadGLBVehicle, loadGLBTrain } from '../engine/glbHub.js';
+import { loadGLBVehicle, loadGLBTrain, loadGLBTrackPart, loadGLBTrackObject } from '../engine/glbHub.js';
 import { updateEngineAudio, updateVehicleLoop, stopAllLoops, playClick, playCrash, playChime, getAudioBlinkTick, setAudioBlinkTick } from '../engine/audio.js';
 import { BUS_STOPS, FUEL_STATIONS, TAXI_STANDS, createPassengerForStop } from '../data/transit.js';
 import { RAILWAY } from '../data/railway.js';
@@ -276,45 +276,58 @@ function DelhiNCRWorld({ tex, signalsRef }) {
     // Crushed-granite ballast bed sitting on viaduct
     const mBallast = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.16, 760), new THREE.MeshStandardMaterial({ map: tex.ballast, bumpMap: tex.ballastBump, bumpScale: 0.12, roughness: 0.96 }));
     mBallast.position.set(WORLD.METRO_X, mDeckTop + 0.08, -10); grp.add(mBallast);
-    // Instanced concrete sleepers on BOTH viaduct tracks (single draw call!)
-    const slGeo = new THREE.BoxGeometry(2.65, 0.11, 0.36);
-    const slMat = new THREE.MeshStandardMaterial({ color: 0x595047, roughness: 0.92 });
+    // Real GLB PSC Concrete Sleepers + I-Beam Steel Rails + OHE Portal Frames on elevated Metro viaduct!
     const slPerTrack = 240;
-    const slInst = new THREE.InstancedMesh(slGeo, slMat, slPerTrack * 2);
     const slDm = new THREE.Object3D();
-    let slIdx = 0;
-    [-2.1, 2.1].forEach(tx => {
-      for (let i = 0; i < slPerTrack; i++) {
-        slDm.position.set(WORLD.METRO_X + tx, mDeckTop + 0.21, -380 + i * 3.1);
-        slDm.updateMatrix(); slInst.setMatrixAt(slIdx++, slDm.matrix);
-      }
-    });
-    slInst.instanceMatrix.needsUpdate = true; grp.add(slInst);
-    // Gleaming Twin Steel Rails on BOTH elevated tracks
-    const mRustMat = new THREE.MeshStandardMaterial({ color: 0x6b442a, metalness: 0.62, roughness: 0.52 });
-    const mShinyMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.95, roughness: 0.15 });
-    [-2.1, 2.1].forEach(tx => {
-      [-0.84, 0.84].forEach(rx => {
-        const web = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 760), mRustMat);
-        web.position.set(WORLD.METRO_X + tx + rx, mDeckTop + 0.31, -10); grp.add(web);
-        const head = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 760), mShinyMat);
-        head.position.set(WORLD.METRO_X + tx + rx, mDeckTop + 0.4, -10); grp.add(head);
+    loadGLBTrackPart('/models/glb/tracks/concrete_sleeper_psc.glb').then(parts => {
+      if (metroDisposed) return;
+      parts.forEach(part => {
+        const slInst = new THREE.InstancedMesh(part.geometry, part.material, slPerTrack * 2);
+        let slIdx = 0;
+        [-2.1, 2.1].forEach(tx => {
+          for (let i = 0; i < slPerTrack; i++) {
+            slDm.position.set(WORLD.METRO_X + tx, mDeckTop + 0.08, -380 + i * 3.1);
+            slDm.rotation.set(0, 0, 0);
+            slDm.scale.set(1, 1, 1);
+            slDm.updateMatrix(); slInst.setMatrixAt(slIdx++, slDm.matrix);
+          }
+        });
+        slInst.instanceMatrix.needsUpdate = true;
+        slInst.userData = { sharedCache: true };
+        grp.add(slInst);
       });
-    });
-    // Overhead Electric (OHE) Catenary Portals & Wires + Piers
-    const oheMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72 });
+    }).catch(() => {});
+    loadGLBTrackPart('/models/glb/tracks/rail.glb').then(parts => {
+      if (metroDisposed) return;
+      parts.forEach(part => {
+        [-2.1, 2.1].forEach(tx => {
+          [-0.84, 0.84].forEach(rx => {
+            const r = new THREE.Mesh(part.geometry, part.material);
+            r.position.set(WORLD.METRO_X + tx + rx, mDeckTop + 0.25, -10);
+            r.scale.set(1, 1, 380);
+            r.userData = { sharedCache: true };
+            grp.add(r);
+          });
+        });
+      });
+    }).catch(() => {});
+    // Concrete Viaduct Piers + Real GLB OHE Portal Frames
     for (let z = -340; z <= 320; z += 36) {
       if (Math.abs(z - WORLD.MID_Z) < 16 || Math.abs(z - WORLD.SOUTH_Z) < 16) continue;
       const p = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.25, WORLD.METRO_Y - 0.6, 8), concreteMat);
       p.position.set(WORLD.METRO_X, (WORLD.METRO_Y - 0.6) / 2, z); grp.add(p);
-      // Overhead steel portal arch
-      [-4.6, 4.6].forEach(ox => {
-        const mast = new THREE.Mesh(new THREE.BoxGeometry(0.24, 6.2, 0.24), oheMat);
-        mast.position.set(WORLD.METRO_X + ox, mDeckTop + 3.1, z); grp.add(mast);
-      });
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.2, 0.2), oheMat);
-      beam.position.set(WORLD.METRO_X, mDeckTop + 6.1, z); grp.add(beam);
     }
+    loadGLBTrackObject('/models/glb/tracks/portal_frame.glb', { hideGrass: false, scaleX: 0.72, scaleY: 0.88, scaleZ: 1 }).then(master => {
+      if (metroDisposed) return;
+      let first = true;
+      for (let z = -340; z <= 320; z += 36) {
+        if (Math.abs(z - WORLD.MID_Z) < 16 || Math.abs(z - WORLD.SOUTH_Z) < 16) continue;
+        const pf = first ? master : master.clone(true);
+        first = false;
+        pf.position.set(WORLD.METRO_X, mDeckTop, z);
+        grp.add(pf);
+      }
+    }).catch(() => {});
     [-2.1, 2.1].forEach(tx => {
       const wire = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 760), new THREE.MeshBasicMaterial({ color: 0x1f2937 }));
       wire.position.set(WORLD.METRO_X + tx, mDeckTop + 5.85, -10); grp.add(wire);

@@ -14,7 +14,7 @@ import { Environment, Sky, OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { clamp, lerp } from '../data/catalog.js';
 import { getTextureSet } from '../engine/textures.js';
-import { loadGLBTrain, loadGLBStation, loadGLBPassenger, loadGLBBridge } from '../engine/glbHub.js';
+import { loadGLBTrain, loadGLBStation, loadGLBPassenger, loadGLBBridge, loadGLBTrackPart, loadGLBTrackObject } from '../engine/glbHub.js';
 import { getTrainLivery } from '../engine/coachLoader.js';
 import { disposeObject3D, makeAutoRickshaw, makeCar } from '../engine/carFactory.js';
 import {
@@ -375,43 +375,122 @@ function AmbientCorridorTraffic({ isMetro, totalLen, lineColor, lineId, playerTr
   );
 }
 
-// X-Shaped Scissor Crossover (Diamond Track Switch) linking Track 1 (x=0) ↔ Track 2 (x=4.6)
+// Real GLB Double Scissor Crossover (double_crossover_scissors.glb — grass hidden so it blends cleanly on Metro & Railways!)
 function DiamondCrossover({ z }) {
-  const rustyMat = useMemo(() => new THREE.MeshStandardMaterial({ color: 0x6b442a, metalness: 0.65, roughness: 0.55 }), []);
-  const shinyMat = useMemo(() => new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.94, roughness: 0.16 }), []);
-  const diagLen = Math.hypot(4.6, 26);
-  const angle = Math.atan2(4.6, 26);
-  return (
-    <group position={[2.3, 0.28, z]}>
-      {/* Two diagonal crossing steel rails + twin bright rail heads */}
-      {[-angle, angle].map((ang, k) => (
-        <group key={k} rotation={[0, ang, 0]}>
-          {[-0.84, 0.84].map(off => (
-            <group key={off} position={[off, 0, 0]}>
-              <mesh><boxGeometry args={[0.14, 0.14, diagLen]} /><primitive object={rustyMat} attach="material" /></mesh>
-              <mesh position={[0, 0.08, 0]}><boxGeometry args={[0.09, 0.05, diagLen]} /><primitive object={shinyMat} attach="material" /></mesh>
-            </group>
-          ))}
-        </group>
-      ))}
-      {/* Switch sleepers spanning both tracks */}
-      {Array.from({ length: 14 }, (_, i) => (
-        <mesh key={i} position={[0, -0.09, -13 + i * 2.0]} receiveShadow>
-          <boxGeometry args={[7.4, 0.12, 0.34]} />
-          <meshStandardMaterial color="#4a3d31" roughness={0.94} />
-        </mesh>
-      ))}
-      {/* Glowing Indian Railways Switch Point Indicator Post at crossover entry & exit */}
-      {[-13.5, 13.5].map(sz => (
-        <group key={sz} position={[-3.4, 0, sz]}>
-          <mesh position={[0, 1.4, 0]}><cylinderGeometry args={[0.08, 0.1, 2.8, 8]} /><meshStandardMaterial color="#334155" /></mesh>
-          <mesh position={[0, 2.85, 0]}><boxGeometry args={[0.68, 0.68, 0.18]} /><meshStandardMaterial color="#111827" /></mesh>
-          <mesh position={[0, 2.85, 0.1]}><boxGeometry args={[0.46, 0.46, 0.06]} /><meshBasicMaterial color="#f59e0b" /></mesh>
-          <mesh position={[0, 2.85, -0.1]}><boxGeometry args={[0.46, 0.46, 0.06]} /><meshBasicMaterial color="#f59e0b" /></mesh>
-        </group>
-      ))}
-    </group>
-  );
+  const grpRef = useRef();
+  useEffect(() => {
+    const g = grpRef.current;
+    if (!g) return;
+    let cancelled = false;
+    let mounted = null;
+    loadGLBTrackObject('/models/glb/tracks/double_crossover_scissors.glb', {
+      hideGrass: true,
+      scaleX: 0.96,
+      scaleY: 1.0,
+      scaleZ: 0.96
+    }).then(obj => {
+      if (cancelled) return;
+      mounted = obj;
+      g.add(obj);
+    }).catch(err => console.warn('[crossover_glb] Failed to load:', err));
+    return () => {
+      cancelled = true;
+      if (mounted && g) g.remove(mounted);
+    };
+  }, []);
+  return <group ref={grpRef} position={[2.3, 0.12, z]} />;
+}
+
+// 100% Real GLB Track Corridor (concrete_sleeper_psc.glb + rail.glb + portal_frame.glb!)
+function GLBTrackCorridor({ totalLen, tracks = [0, 4.6] }) {
+  const grpRef = useRef();
+  useEffect(() => {
+    const g = grpRef.current;
+    if (!g) return;
+    let cancelled = false;
+    const zStart = 175;
+    const zLen = totalLen + 260;
+    const zMid = -totalLen / 2 + 120;
+    const dm = new THREE.Object3D();
+
+    // Real PSC Concrete Sleepers with Pandrol clips (GPU InstancedMesh!)
+    loadGLBTrackPart('/models/glb/tracks/concrete_sleeper_psc.glb').then(parts => {
+      if (cancelled) return;
+      const spacing = 1.6;
+      const perTrack = Math.min(750, Math.floor(zLen / spacing));
+      parts.forEach(part => {
+        const inst = new THREE.InstancedMesh(part.geometry, part.material, perTrack * tracks.length);
+        let idx = 0;
+        tracks.forEach(tx => {
+          for (let i = 0; i < perTrack; i++) {
+            dm.position.set(tx, 0.04, zStart - i * spacing);
+            dm.rotation.set(0, 0, 0);
+            dm.scale.set(1, 1, 1);
+            dm.updateMatrix();
+            inst.setMatrixAt(idx++, dm.matrix);
+          }
+        });
+        inst.instanceMatrix.needsUpdate = true;
+        inst.userData = { sharedCache: true };
+        g.add(inst);
+      });
+    }).catch(() => {});
+
+    // Real Steel I-Beam Rails (rail.glb — 2m length stretched seamlessly across the whole route!)
+    loadGLBTrackPart('/models/glb/tracks/rail.glb').then(parts => {
+      if (cancelled) return;
+      parts.forEach(part => {
+        tracks.forEach(tx => {
+          [-0.84, 0.84].forEach(rx => {
+            const railMesh = new THREE.Mesh(part.geometry, part.material);
+            railMesh.position.set(tx + rx, 0.22, zMid);
+            railMesh.scale.set(1, 1, zLen / 2.0);
+            railMesh.userData = { sharedCache: true };
+            g.add(railMesh);
+          });
+        });
+      });
+    }).catch(() => {});
+
+    // Real OHE Steel Lattice Portal Gantries (portal_frame.glb!)
+    loadGLBTrackObject('/models/glb/tracks/portal_frame.glb', { hideGrass: false, scaleX: 1, scaleY: 1, scaleZ: 1 }).then(master => {
+      if (cancelled) return;
+      const count = Math.ceil(totalLen / 55);
+      for (let i = 0; i < count; i++) {
+        const cl = i === 0 ? master : master.clone(true);
+        cl.position.set(2.3, 0.0, 140 - i * 55);
+        g.add(cl);
+      }
+    }).catch(() => {});
+
+    return () => {
+      cancelled = true;
+      while (g.children.length) g.remove(g.children[0]);
+    };
+  }, [totalLen, tracks.join(',')]);
+
+  return <group ref={grpRef} />;
+}
+
+// Real Indian Railways Signal Mast GLB (proceed_green.glb)
+function GLBSignalMast({ position = [2.4, 0.1, 42] }) {
+  const grpRef = useRef();
+  useEffect(() => {
+    const g = grpRef.current;
+    if (!g) return;
+    let cancelled = false;
+    let mounted = null;
+    loadGLBTrackObject('/models/glb/tracks/proceed_green.glb', { hideGrass: false }).then(sig => {
+      if (cancelled) return;
+      mounted = sig;
+      g.add(sig);
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+      if (mounted && g) g.remove(mounted);
+    };
+  }, []);
+  return <group ref={grpRef} position={position} />;
 }
 
 // Real Uploaded 3D Steel-Truss Railway River Bridge (railway_bridge_scene.glb)
@@ -1015,53 +1094,20 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
         </mesh>
       ))}
 
-      {/* Textured Crushed-Granite Ballast Bed (both tracks!) */}
-      <mesh position={[2.3, 0.08, -totalLen / 2 + 120]} receiveShadow>
-        <boxGeometry args={[10.4, 0.16, totalLen + 260]} />
+      {/* Textured Crushed-Granite Ballast Bed + 100% Real GLB Track Kit (PSC Sleepers, I-Beam Rails, OHE Portals & Scissor Crossovers!) */}
+      <mesh position={[2.3, 0.02, -totalLen / 2 + 120]} receiveShadow>
+        <boxGeometry args={[10.4, 0.12, totalLen + 260]} />
         <meshStandardMaterial map={tex.ballast} bumpMap={tex.ballastBump} bumpScale={0.14} roughness={0.96} />
       </mesh>
-      {/* Instanced Concrete/Weathered Sleepers clearly visible on BOTH Tracks! */}
-      <instancedMesh ref={sleeperRef} args={[null, null, sleeperCount]}>
-        <boxGeometry args={[2.85, 0.12, 0.36]} />
-        <meshStandardMaterial color="#595047" roughness={0.92} />
-      </instancedMesh>
-      {/* Real Steel I-Beam Rails: Rusty Web + Gleaming Silver Rail Head proud above sleepers! */}
-      {[0, 4.6].map(tx => (
-        <React.Fragment key={tx}>
-          {[-0.84, 0.84].map(rx => (
-            <group key={rx} position={[tx + rx, 0, -totalLen / 2 + 120]}>
-              <mesh position={[0, 0.28, 0]}>
-                <boxGeometry args={[0.16, 0.16, totalLen + 260]} />
-                <meshStandardMaterial color="#6b442a" metalness={0.62} roughness={0.56} />
-              </mesh>
-              <mesh position={[0, 0.38, 0]}>
-                <boxGeometry args={[0.1, 0.06, totalLen + 260]} />
-                <meshStandardMaterial color="#f1f5f9" metalness={0.96} roughness={0.14} />
-              </mesh>
-              {/* Dark Steel Fastener Strips */}
-              <mesh position={[0, 0.22, 0]}>
-                <boxGeometry args={[0.28, 0.04, totalLen + 260]} />
-                <meshStandardMaterial color="#1f2937" roughness={0.8} />
-              </mesh>
-            </group>
-          ))}
-        </React.Fragment>
-      ))}
-      {/* Real X-Shaped Scissor Crossovers (Diamond Track Switches) between EVERY pair of stations! */}
+      <GLBTrackCorridor totalLen={totalLen} tracks={[0, 4.6]} />
+      {/* Real GLB Double Scissor Crossovers between EVERY pair of stations! */}
       {crossoverZs.map(cz => <DiamondCrossover key={cz} z={cz} />)}
-      {/* Overhead Electric Wire + Catenary Portals */}
+      {/* Overhead Electric Contact Wire */}
       {[0, 4.6].map(tx => (
         <mesh key={tx} position={[tx, 7.2, -totalLen / 2 + 120]}>
           <boxGeometry args={[0.06, 0.06, totalLen + 260]} />
           <meshBasicMaterial color="#1f2937" />
         </mesh>
-      ))}
-      {Array.from({ length: Math.ceil(totalLen / 55) }, (_, i) => (
-        <group key={i} position={[0, 0, 140 - i * 55]}>
-          <mesh position={[-3.2, 4.2, 0]}><boxGeometry args={[0.28, 8.4, 0.28]} /><meshStandardMaterial color="#475569" metalness={0.7} /></mesh>
-          <mesh position={[7.8, 4.2, 0]}><boxGeometry args={[0.28, 8.4, 0.28]} /><meshStandardMaterial color="#475569" metalness={0.7} /></mesh>
-          <mesh position={[2.3, 7.45, 0]}><boxGeometry args={[11.4, 0.2, 0.2]} /><meshStandardMaterial color="#64748b" metalness={0.7} /></mesh>
-        </group>
       ))}
 
       {/* Rich Full Surroundings (NCR Skyscrapers + Road for Metro | Villages/Fields/Hills + River Bridges for Railways!) */}
@@ -1126,10 +1172,10 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
               <boxGeometry args={[9.5, 2.6, 0.22]} />
               <meshBasicMaterial map={boards[idx]} />
             </mesh>
-            {/* Approach Signal Pole */}
-            <mesh position={[2.4, 3.4, 42]}><cylinderGeometry args={[0.12, 0.16, 6.8, 8]} /><meshStandardMaterial color="#1f2937" /></mesh>
-            <mesh position={[2.4, 6.2, 42]}>
-              <sphereGeometry args={[0.38, 12, 12]} />
+            {/* Real GLB Indian Railways Striped Signal Mast + Live Phase Beacon */}
+            <GLBSignalMast position={[2.4, 0.08, 42]} />
+            <mesh position={[2.4, 4.75, 42.36]}>
+              <sphereGeometry args={[0.26, 12, 12]} />
               <meshBasicMaterial ref={el => { sigMatsRef.current[idx] = el; }} color={0x22c55e} />
             </mesh>
             {/* Connected 3D Railway Station GLB (ONLY in Indian Railways — NOT in Metro!) */}

@@ -433,3 +433,42 @@ export async function loadGLBBridge(url = '/models/glb/railway_bridge_scene.glb'
   wrapper.userData = { sharedCache: true, isRealGLB: true };
   return wrapper;
 }
+
+/**
+ * Loads reusable real GLB track kit geometry + materials (`concrete_sleeper_psc.glb`,
+ * `rail.glb`) for ultra-fast GPU InstancedMesh tracks across Metro & Indian Railways!
+ */
+export async function loadGLBTrackPart(url) {
+  const master = await loadRawGLTF(url);
+  const parts = [];
+  master.traverse(obj => {
+    if (obj.isMesh && obj.geometry) {
+      parts.push({ geometry: obj.geometry, material: obj.material });
+    }
+  });
+  return parts;
+}
+
+/**
+ * Loads any railway_track_kit GLB (`double_crossover_scissors.glb`, `portal_frame.glb`,
+ * `ohe_mast_single.glb`, `proceed_green.glb`, `caution_yellow.glb`, `stop_red.glb`,
+ * `speed_board_50.glb`, `caution_board.glb`).
+ * Automatically hides green `grass` mat sub-meshes when `hideGrass=true` so crossovers
+ * blend seamlessly onto both concrete Metro viaducts and Railway ballast beds!
+ */
+export async function loadGLBTrackObject(url, { hideGrass = true, scaleX = 1, scaleY = 1, scaleZ = 1 } = {}) {
+  const master = await loadRawGLTF(url);
+  const clone = master.clone(true);
+  clone.traverse(obj => {
+    if (!obj.isMesh) return;
+    obj.castShadow = false;
+    obj.receiveShadow = true;
+    const mn = (Array.isArray(obj.material) ? obj.material[0]?.name : obj.material?.name || '').toLowerCase();
+    if (hideGrass && mn === 'grass') {
+      obj.visible = false;
+    }
+  });
+  clone.scale.set(scaleX, scaleY, scaleZ);
+  clone.userData = { sharedCache: true, isRealGLB: true };
+  return clone;
+}
