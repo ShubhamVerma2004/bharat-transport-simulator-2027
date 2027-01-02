@@ -205,16 +205,16 @@ function CorridorScenery({ isMetro, totalLen, tex, lineColor, bridgeZs = [] }) {
       const road = new THREE.Mesh(new THREE.PlaneGeometry(34, totalLen + 300), new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.88 }));
       road.rotation.x = -Math.PI / 2; road.position.set(0, -8.5, -totalLen / 2 + 120); road.receiveShadow = true; g.add(road);
 
-      // Concrete Viaduct Deck + Side Parapets + Tall Cylindrical Piers down to street (-8.5m!)
-      const vDeck = new THREE.Mesh(new THREE.BoxGeometry(10.2, 1.3, totalLen + 260), concreteMat);
-      vDeck.position.set(0, -0.7, -totalLen / 2 + 120); g.add(vDeck);
-      [-5.1, 5.1].forEach(px => {
-        const par = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.4, totalLen + 260), concreteMat);
+      // Concrete Viaduct Deck (11.6m wide so real GLB portal legs & scissor crossover sit solidly!)
+      const vDeck = new THREE.Mesh(new THREE.BoxGeometry(11.6, 1.3, totalLen + 260), concreteMat);
+      vDeck.position.set(2.3, -0.66, -totalLen / 2 + 120); g.add(vDeck);
+      [-3.5, 8.1].forEach(px => {
+        const par = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.45, totalLen + 260), concreteMat);
         par.position.set(px, 0.45, -totalLen / 2 + 120); g.add(par);
       });
       for (let z = 140; z > -totalLen + 80; z -= 34) {
-        const pier = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 8.2, 10), concreteMat);
-        pier.position.set(0, -4.6, z); pier.castShadow = true; g.add(pier);
+        const pier = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.45, 8.2, 10), concreteMat);
+        pier.position.set(2.3, -4.6, z); pier.castShadow = true; g.add(pier);
         // Streetlights lining BOTH sides of the road below
         [-19, 19].forEach(lx => {
           const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 7.6, 6), lampMat);
@@ -242,8 +242,8 @@ function CorridorScenery({ isMetro, totalLen, tex, lineColor, bridgeZs = [] }) {
         });
       }
       // Subtle Metro line colored fascia accent along viaduct
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(10.35, 0.34, totalLen + 260), new THREE.MeshBasicMaterial({ color: lineColor }));
-      strip.position.set(0, -0.35, -totalLen / 2 + 120); g.add(strip);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(11.75, 0.34, totalLen + 260), new THREE.MeshBasicMaterial({ color: lineColor }));
+      strip.position.set(2.3, -0.35, -totalLen / 2 + 120); g.add(strip);
     } else {
       // === FULL INDIAN RAILWAYS COUNTRYSIDE, FIELDS, VILLAGES, TREES & TOWNS ===
       // Lush green paddy & golden mustard/wheat agricultural field strips (skip river bridge canyons!)
@@ -326,7 +326,7 @@ function AmbientCorridorTraffic({ isMetro, totalLen, lineColor, lineId, playerTr
           ? '/models/glb/trains/wap7_lhb_full_rake.glb'
           : '/models/glb/trains/vande_bharat_train.glb');
     loadGLBTrain(url, {
-      railHeadY: 0.36
+      railHeadY: 0.42
     }).then(realTrain => {
       if (cancelled) return;
       loaded = realTrain;
@@ -402,8 +402,10 @@ function DiamondCrossover({ z }) {
 }
 
 // 100% Real GLB Track Corridor (concrete_sleeper_psc.glb + rail.glb + portal_frame.glb!)
-function GLBTrackCorridor({ totalLen, tracks = [0, 4.6] }) {
+// Works identically & spans FULL route length on BOTH Metro viaduct & Indian Railways!
+function GLBTrackCorridor({ totalLen, isMetro = false, tracks = [0, 4.6] }) {
   const grpRef = useRef();
+  const trackKey = tracks.join(',');
   useEffect(() => {
     const g = grpRef.current;
     if (!g) return;
@@ -413,17 +415,17 @@ function GLBTrackCorridor({ totalLen, tracks = [0, 4.6] }) {
     const zMid = -totalLen / 2 + 120;
     const dm = new THREE.Object3D();
 
-    // Real PSC Concrete Sleepers with Pandrol clips (GPU InstancedMesh!)
+    // Real PSC Concrete Sleepers with Pandrol clips spanning 100% of the route!
     loadGLBTrackPart('/models/glb/tracks/concrete_sleeper_psc.glb').then(parts => {
       if (cancelled) return;
-      const spacing = 1.6;
-      const perTrack = Math.min(750, Math.floor(zLen / spacing));
+      const perTrack = Math.min(1800, Math.max(200, Math.ceil(zLen / 2.2)));
+      const spacing = zLen / perTrack;
       parts.forEach(part => {
         const inst = new THREE.InstancedMesh(part.geometry, part.material, perTrack * tracks.length);
         let idx = 0;
         tracks.forEach(tx => {
           for (let i = 0; i < perTrack; i++) {
-            dm.position.set(tx, 0.04, zStart - i * spacing);
+            dm.position.set(tx, 0.08, zStart - i * spacing);
             dm.rotation.set(0, 0, 0);
             dm.scale.set(1, 1, 1);
             dm.updateMatrix();
@@ -436,14 +438,14 @@ function GLBTrackCorridor({ totalLen, tracks = [0, 4.6] }) {
       });
     }).catch(() => {});
 
-    // Real Steel I-Beam Rails (rail.glb — 2m length stretched seamlessly across the whole route!)
+    // Real Steel I-Beam Rails (rail.glb — 2m length stretched seamlessly across FULL route!)
     loadGLBTrackPart('/models/glb/tracks/rail.glb').then(parts => {
       if (cancelled) return;
       parts.forEach(part => {
         tracks.forEach(tx => {
           [-0.84, 0.84].forEach(rx => {
             const railMesh = new THREE.Mesh(part.geometry, part.material);
-            railMesh.position.set(tx + rx, 0.22, zMid);
+            railMesh.position.set(tx + rx, 0.26, zMid);
             railMesh.scale.set(1, 1, zLen / 2.0);
             railMesh.userData = { sharedCache: true };
             g.add(railMesh);
@@ -452,13 +454,18 @@ function GLBTrackCorridor({ totalLen, tracks = [0, 4.6] }) {
       });
     }).catch(() => {});
 
-    // Real OHE Steel Lattice Portal Gantries (portal_frame.glb!)
-    loadGLBTrackObject('/models/glb/tracks/portal_frame.glb', { hideGrass: false, scaleX: 1, scaleY: 1, scaleZ: 1 }).then(master => {
+    // Real OHE Steel Lattice Portal Gantries (scaled neatly onto Metro viaduct!)
+    loadGLBTrackObject('/models/glb/tracks/portal_frame.glb', {
+      hideGrass: false,
+      scaleX: isMetro ? 0.72 : 1.0,
+      scaleY: isMetro ? 0.92 : 1.0,
+      scaleZ: 1.0
+    }).then(master => {
       if (cancelled) return;
       const count = Math.ceil(totalLen / 55);
       for (let i = 0; i < count; i++) {
         const cl = i === 0 ? master : master.clone(true);
-        cl.position.set(2.3, 0.0, 140 - i * 55);
+        cl.position.set(2.3, 0.02, 140 - i * 55);
         g.add(cl);
       }
     }).catch(() => {});
@@ -467,7 +474,7 @@ function GLBTrackCorridor({ totalLen, tracks = [0, 4.6] }) {
       cancelled = true;
       while (g.children.length) g.remove(g.children[0]);
     };
-  }, [totalLen, tracks.join(',')]);
+  }, [totalLen, isMetro, trackKey]);
 
   return <group ref={grpRef} />;
 }
@@ -737,14 +744,14 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
       const metroUrl = lineOrRoute?.id === 'aqua'
         ? '/models/glb/metro/noida_metro_4coach.glb'
         : '/models/glb/metro/delhi_metro_4coach.glb';
-      loadGLBTrain(metroUrl, { railHeadY: 0.36, alignFrontZ: -12 }).then(realMetro => {
+      loadGLBTrain(metroUrl, { railHeadY: 0.42, alignFrontZ: -12 }).then(realMetro => {
         if (cancelled) return;
         clear();
         modelRef.current = realMetro; mount.add(realMetro);
       }).catch(err => console.warn('[metro_glb] Failed to load:', metroUrl, err));
     } else if (trainSpec) {
       const railUrl = trainSpec.glbUrl || '/models/glb/trains/wap7_lhb_full_rake.glb';
-      loadGLBTrain(railUrl, { railHeadY: 0.36, alignFrontZ: -12 }).then(realRake => {
+      loadGLBTrain(railUrl, { railHeadY: 0.42, alignFrontZ: -12 }).then(realRake => {
         if (cancelled) return;
         clear();
         modelRef.current = realRake; mount.add(realRake);
@@ -1099,7 +1106,7 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
         <boxGeometry args={[10.4, 0.12, totalLen + 260]} />
         <meshStandardMaterial map={tex.ballast} bumpMap={tex.ballastBump} bumpScale={0.14} roughness={0.96} />
       </mesh>
-      <GLBTrackCorridor totalLen={totalLen} tracks={[0, 4.6]} />
+      <GLBTrackCorridor totalLen={totalLen} isMetro={isMetro} tracks={[0, 4.6]} />
       {/* Real GLB Double Scissor Crossovers between EVERY pair of stations! */}
       {crossoverZs.map(cz => <DiamondCrossover key={cz} z={cz} />)}
       {/* Overhead Electric Contact Wire */}

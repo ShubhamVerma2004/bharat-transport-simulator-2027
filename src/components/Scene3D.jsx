@@ -286,7 +286,7 @@ function DelhiNCRWorld({ tex, signalsRef }) {
         let slIdx = 0;
         [-2.1, 2.1].forEach(tx => {
           for (let i = 0; i < slPerTrack; i++) {
-            slDm.position.set(WORLD.METRO_X + tx, mDeckTop + 0.08, -380 + i * 3.1);
+            slDm.position.set(WORLD.METRO_X + tx, mDeckTop + 0.14, -380 + i * 3.1);
             slDm.rotation.set(0, 0, 0);
             slDm.scale.set(1, 1, 1);
             slDm.updateMatrix(); slInst.setMatrixAt(slIdx++, slDm.matrix);
@@ -303,7 +303,7 @@ function DelhiNCRWorld({ tex, signalsRef }) {
         [-2.1, 2.1].forEach(tx => {
           [-0.84, 0.84].forEach(rx => {
             const r = new THREE.Mesh(part.geometry, part.material);
-            r.position.set(WORLD.METRO_X + tx + rx, mDeckTop + 0.25, -10);
+            r.position.set(WORLD.METRO_X + tx + rx, mDeckTop + 0.30, -10);
             r.scale.set(1, 1, 380);
             r.userData = { sharedCache: true };
             grp.add(r);

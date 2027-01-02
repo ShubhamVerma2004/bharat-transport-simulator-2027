@@ -464,7 +464,7 @@ export async function loadGLBTrackObject(url, { hideGrass = true, scaleX = 1, sc
     obj.castShadow = false;
     obj.receiveShadow = true;
     const mn = (Array.isArray(obj.material) ? obj.material[0]?.name : obj.material?.name || '').toLowerCase();
-    if (hideGrass && mn === 'grass') {
+    if (hideGrass && mn.includes('grass')) {
       obj.visible = false;
     }
   });
