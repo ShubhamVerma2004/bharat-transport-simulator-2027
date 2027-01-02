@@ -23,6 +23,9 @@ import {
 } from '../engine/audio.js';
 
 const STATION_SPACING = 340;
+// Alternate stopping platform EVERY 2 stations:
+// Stn 0,1 -> PF 1 (LEFT track 0.0m) | Stn 2,3 -> PF 2 (RIGHT track 4.6m) | Stn 4,5 -> PF 1 ...
+const getStationPlatformTrack = idx => Math.floor(idx / 2) % 2;
 
 function makeStationBoard(hi, en, bg, fg, border) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 148;
@@ -282,11 +285,13 @@ function CorridorScenery({ isMetro, totalLen, tex, lineColor }) {
   return <group ref={grpRef} />;
 }
 
-// Live Street Traffic under Metro Viaduct + Opposite-Track Passing AI Train!
-function AmbientCorridorTraffic({ isMetro, totalLen, lineColor }) {
+// Live Street Traffic under Metro Viaduct + Opposite-Track Passing REAL GLB AI Train!
+function AmbientCorridorTraffic({ isMetro, totalLen, lineColor, lineId, playerTrainId, activeRef }) {
   const carsRef = useRef([]);
   const aiTrainRef = useRef();
   const grpRef = useRef();
+  const aiMountRef = useRef();
+  const aiTrackRef = useRef(1); // 0 -> LEFT (0.0m), 1 -> RIGHT (4.6m)
 
   useEffect(() => {
     const g = grpRef.current; if (!g) return;
@@ -306,12 +311,30 @@ function AmbientCorridorTraffic({ isMetro, totalLen, lineColor }) {
     return () => { while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
   }, [isMetro]);
 
-  // Opposite-track AI train mesh
-  const aiTrain = useMemo(() => buildIndianRailRake(
-    isMetro
-      ? { style: 'vande', color: 0xe2e8f0, stripe: new THREE.Color(lineColor).getHex(), coaches: 4 }
-      : { style: 'lhb', color: 0x1e40af, stripe: 0xe2e8f0, coaches: 5 }
-  ), [isMetro, lineColor]);
+  // Load 100% REAL GLB train for passing opposite-track AI traffic!
+  useEffect(() => {
+    const mount = aiMountRef.current;
+    if (!mount) return;
+    let cancelled = false;
+    let loaded = null;
+    const url = isMetro
+      ? (lineId === 'aqua' ? '/models/glb/metro/noida_metro_4coach.glb' : '/models/glb/metro/delhi_metro_4coach.glb')
+      : (playerTrainId === 'vb_express'
+          ? '/models/glb/trains/wap7_lhb_full_rake.glb'
+          : '/models/glb/trains/vande_bharat_train.glb');
+    loadGLBTrain(url, {
+      railHeadY: 0.36,
+      stripeHex: isMetro ? lineColor : null
+    }).then(realTrain => {
+      if (cancelled) return;
+      loaded = realTrain;
+      mount.add(realTrain);
+    }).catch(err => console.warn('[ai_train_glb] Failed to load:', url, err));
+    return () => {
+      cancelled = true;
+      if (loaded && mount) mount.remove(loaded);
+    };
+  }, [isMetro, lineId, lineColor, playerTrainId]);
 
   useFrame((_, rawDt) => {
     const dt = Math.min(0.05, rawDt);
@@ -324,17 +347,20 @@ function AmbientCorridorTraffic({ isMetro, totalLen, lineColor }) {
     }
     if (aiTrainRef.current) {
       aiTrainRef.current.position.z += 28 * dt;
-      if (aiTrainRef.current.position.z > 180) aiTrainRef.current.position.z = -totalLen;
+      if (aiTrainRef.current.position.z > 180) {
+        aiTrainRef.current.position.z = -totalLen;
+        // Always spawn on opposite track to the player so zero head-on collisions!
+        aiTrackRef.current = activeRef?.current?.track === 1 ? 0 : 1;
+      }
+      aiTrainRef.current.position.x = aiTrackRef.current === 1 ? 4.6 : 0.0;
     }
   });
-
-  useEffect(() => () => { disposeObject3D(aiTrain); }, [aiTrain]);
 
   return (
     <group>
       <group ref={grpRef} />
-      <group ref={aiTrainRef} position={[4.6, 0.26, -260]} rotation={[0, Math.PI, 0]}>
-        <primitive object={aiTrain} />
+      <group ref={aiTrainRef} position={[4.6, 0, -260]} rotation={[0, Math.PI, 0]}>
+        <group ref={aiMountRef} />
       </group>
     </group>
   );
@@ -458,10 +484,12 @@ function HeritageJunctionBuilding({ z }) {
   );
 }
 
-// Detailed Station Props (Waiting Indian Passengers walking/boarding inside GREEN ENTRY ZONE + Auto-Rickshaws!)
-function StationCrowdAndProps({ isMetro, stX, stZ, stationIdx, activeRef }) {
+// Detailed Station Props (Waiting Indian Passengers walking/boarding on the active PF 1 or PF 2!)
+function StationCrowdAndProps({ isMetro, pfTrack = 0, stZ, stationIdx, activeRef }) {
   const grpRef = useRef();
   const actorsRef = useRef([]);
+  const isRight = pfTrack === 1;
+  const stX = isRight ? 9.8 : -5.2;
 
   useEffect(() => {
     const g = grpRef.current; if (!g) return;
@@ -469,10 +497,10 @@ function StationCrowdAndProps({ isMetro, stX, stZ, stationIdx, activeRef }) {
     const actors = [];
     for (let i = 0; i < 8; i++) {
       const p = makeIndianPerson(colors[i % colors.length], i % 2 === 0 ? 0xc68652 : 0xd69e72, 0x1e293b);
-      const bx = stX + (i % 2 === 0 ? 1.2 : 2.2);
+      const bx = isRight ? (stX - 1.2 - (i % 2) * 1.0) : (stX + 1.2 + (i % 2) * 1.0);
       const bz = -21 + i * 6;
       p.position.set(bx, 1.32, bz);
-      p.rotation.y = Math.PI / 2;
+      p.rotation.y = isRight ? -Math.PI / 2 : Math.PI / 2;
       g.add(p);
       actors.push({ mesh: p, bx, bz, idx: i });
     }
@@ -482,7 +510,7 @@ function StationCrowdAndProps({ isMetro, stX, stZ, stationIdx, activeRef }) {
       const a2 = makeAutoRickshaw(); a2.position.set(-14, 0.05, -8); g.add(a2);
     }
     return () => { actorsRef.current = []; while (g.children.length) { const c = g.children[0]; g.remove(c); disposeObject3D(c); } };
-  }, [isMetro, stX]);
+  }, [isMetro, stX, isRight]);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(0.05, rawDt);
@@ -493,7 +521,7 @@ function StationCrowdAndProps({ isMetro, stX, stZ, stationIdx, activeRef }) {
     actorsRef.current.forEach(a => {
       const { legL, legR, armL, armR } = a.mesh.userData || {};
       if (isActive && doorOpen) {
-        const tx = -2.0;
+        const tx = isRight ? 6.6 : -2.0;
         const tz = lerp(a.bz, relTrainZ, 0.25);
         a.mesh.position.x = lerp(a.mesh.position.x, tx, dt * 1.8);
         a.mesh.position.z = lerp(a.mesh.position.z, tz, dt * 1.4);
@@ -510,12 +538,16 @@ function StationCrowdAndProps({ isMetro, stX, stZ, stationIdx, activeRef }) {
   return <group ref={grpRef} />;
 }
 
-// Pulsing Green Stop / Boarding Beacon Strip at every Metro & Railway station!
-function GreenStopZone({ stationIdx, activeRef }) {
+// Pulsing Green Stop / Boarding Beacon Strip dynamically placed on PF 1 (LEFT) or PF 2 (RIGHT)!
+function GreenStopZone({ stationIdx, pfTrack = 0, activeRef }) {
   const matRef = useRef();
   const pfMatRef = useRef();
   const beamRef = useRef();
   const beaconRef = useRef();
+  const tx = pfTrack === 1 ? 4.6 : 0.0;
+  const pfEdgeX = pfTrack === 1 ? 7.8 : -3.2;
+  const archL = pfTrack === 1 ? 2.5 : -3.2;
+  const archR = pfTrack === 1 ? 7.8 : 2.1;
   useFrame(state => {
     const isNext = activeRef.current.nextIdx === stationIdx;
     const p = 0.5 + 0.5 * Math.sin(state.clock.elapsedTime * 4.2);
@@ -529,26 +561,26 @@ function GreenStopZone({ stationIdx, activeRef }) {
   });
   return (
     <group>
-      {/* Green Glowing Track Stopping Strip (right on rails where train stops!) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.44, 0]}>
+      {/* Green Glowing Track Stopping Strip (right on active PF rails!) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[tx, 0.44, 0]}>
         <planeGeometry args={[3.4, 56]} />
         <meshBasicMaterial ref={matRef} color="#22c55e" transparent opacity={0.58} side={THREE.DoubleSide} />
       </mesh>
-      {/* Bright Green Passenger Entry / Exit Boarding Zone along Platform Edge! */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-3.2, 1.35, 0]}>
+      {/* Bright Green Passenger Entry / Exit Boarding Zone along active Platform Edge! */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[pfEdgeX, 1.35, 0]}>
         <planeGeometry args={[3.1, 56]} />
         <meshBasicMaterial ref={pfMatRef} color="#16a34a" transparent opacity={0.62} side={THREE.DoubleSide} />
       </mesh>
       {/* Bright Green Overhead Arch Marker right at the stop point */}
-      <mesh position={[-3.2, 3.3, 0]}><boxGeometry args={[0.28, 4.4, 0.28]} /><meshBasicMaterial color="#22c55e" /></mesh>
-      <mesh position={[2.1, 3.3, 0]}><boxGeometry args={[0.28, 4.4, 0.28]} /><meshBasicMaterial color="#22c55e" /></mesh>
-      <mesh position={[-0.55, 5.4, 0]}><boxGeometry args={[5.6, 0.42, 0.42]} /><meshBasicMaterial color="#22c55e" /></mesh>
+      <mesh position={[archL, 3.3, 0]}><boxGeometry args={[0.28, 4.4, 0.28]} /><meshBasicMaterial color="#22c55e" /></mesh>
+      <mesh position={[archR, 3.3, 0]}><boxGeometry args={[0.28, 4.4, 0.28]} /><meshBasicMaterial color="#22c55e" /></mesh>
+      <mesh position={[(archL + archR) / 2, 5.4, 0]}><boxGeometry args={[5.6, 0.42, 0.42]} /><meshBasicMaterial color="#22c55e" /></mesh>
       {/* Tall Translucent Green Beam & Floating Beacon visible 250m+ away! */}
-      <mesh ref={beamRef} position={[0, 12, 0]}>
+      <mesh ref={beamRef} position={[tx, 12, 0]}>
         <cylinderGeometry args={[0.35, 2.4, 24, 14, 1, true]} />
         <meshBasicMaterial color="#22c55e" transparent opacity={0.18} side={THREE.DoubleSide} depthWrite={false} />
       </mesh>
-      <mesh ref={beaconRef} position={[0, 6.4, 0]}>
+      <mesh ref={beaconRef} position={[tx, 6.4, 0]}>
         <octahedronGeometry args={[1.05, 0]} />
         <meshBasicMaterial color="#4ade80" />
       </mesh>
@@ -571,7 +603,7 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
     switchBlockedMsg: '', switchMsgTimer: 0, switchDir: '',
     clockSec: 8 * 3600 + 25 * 60
   });
-  const activeRef = useRef({ nextIdx: 1, doorOpen: false, z: 0 });
+  const activeRef = useRef({ nextIdx: 1, doorOpen: false, z: 0, track: 0 });
   const lastHud = useRef(0);
 
   const isMetro = mode === 'metro';
@@ -670,8 +702,10 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
       else m.color.setHex(0x22c55e);
     });
 
-    // === 1. STRICT REAL-LIFE X-CROSSOVER ONLY TRACK SWITCHING ===
-    // Train can ONLY switch tracks when physically AT a DiamondCrossover switch [cz-13, cz+13]!
+    // === 1. STRICT REAL-LIFE X-CROSSOVER ONLY TRACK SWITCHING + AUTO-PLATFORM ROUTING ===
+    // Every 2 stations, required platform alternates PF 1 (LEFT 0.0m) ↔ PF 2 (RIGHT 4.6m)!
+    const targetPfTrack = getStationPlatformTrack(P.nextIdx);
+    const needPlatformSwitch = P.committedTrack !== targetPfTrack;
     const CROSS_HALF = 13; // exact half-length of 26m diagonal scissor crossover
     // Find nearest crossover ahead (or currently overlapping)
     let nearCrossZ = null;
@@ -694,8 +728,14 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
       if (P.switchMsgTimer === 0) P.switchBlockedMsg = '';
     }
 
-    const requestedTrack = C.targetTrack === 1 ? 1 : 0;
     const nearPlatform = stations.some((_, idx) => Math.abs(P.z - (-idx * STATION_SPACING)) < 40);
+
+    // AUTO-DRIVE automatically switches tracks at the X-crossover to reach the required PF 1 / PF 2!
+    if (C.autoDrive && !P.switchActive && needPlatformSwitch && atCrossoverEntry && !nearPlatform) {
+      C.targetTrack = targetPfTrack;
+    }
+
+    const requestedTrack = C.targetTrack === 1 ? 1 : 0;
 
     // Only accept a track-change command when train is AT an actual crossover switch!
     if (!P.switchActive && requestedTrack !== P.committedTrack) {
@@ -859,7 +899,7 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
       trainGroupRef.current.position.set(P.x, 0.26, P.z);
       trainGroupRef.current.rotation.y = P.yaw;
     }
-    activeRef.current = { nextIdx: P.nextIdx, doorOpen: Boolean(C.doorOpen || P.doorOpen), z: P.z };
+    activeRef.current = { nextIdx: P.nextIdx, doorOpen: Boolean(C.doorOpen || P.doorOpen), z: P.z, track: P.committedTrack };
 
     if (signedDist < 140 && signedDist > 110 && P.announcedIdx !== P.nextIdx && stations[P.nextIdx]) {
       P.announcedIdx = P.nextIdx;
@@ -953,6 +993,9 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
         departureLocked,
         greenClearFlash: P.greenClearFlash > 0,
         track: P.committedTrack,
+        targetPfTrack,
+        needPlatformSwitch,
+        wrongPlatform: atStation && needPlatformSwitch,
         switching,
         switchDir: P.switchDir,
         switchBlockedMsg: P.switchBlockedMsg,
@@ -1025,7 +1068,14 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
 
       {/* Rich Full Surroundings (NCR Skyscrapers + Road for Metro | Villages/Fields/Hills + River Bridges for Railways!) */}
       <CorridorScenery isMetro={isMetro} totalLen={totalLen} tex={tex} lineColor={lineColor} />
-      <AmbientCorridorTraffic isMetro={isMetro} totalLen={totalLen} lineColor={lineColor} />
+      <AmbientCorridorTraffic
+        isMetro={isMetro}
+        totalLen={totalLen}
+        lineColor={lineColor}
+        lineId={lineOrRoute?.id}
+        playerTrainId={trainSpec?.id}
+        activeRef={activeRef}
+      />
 
       {/* Iconic Red-Oxide Steel Truss Railway River Bridges along the route! */}
       {!isMetro && (
@@ -1054,9 +1104,10 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
         </group>
       )}
 
-      {/* Detailed Dual-Platform Stations with Hindi+English Boards, Foot Overbridge, PSD & Crowds! */}
+      {/* Detailed Dual-Platform Stations with alternating PF 1 / PF 2 every 2 stations! */}
       {stations.map((st, idx) => {
         const sz = -idx * STATION_SPACING;
+        const pfTrack = getStationPlatformTrack(idx);
         return (
           <group key={st.en + idx} position={[0, 0, sz]}>
             {/* PF 1 (Left) & PF 2 (Right) */}
@@ -1099,10 +1150,10 @@ function RailWorldAndController({ mode, lineOrRoute, trainSpec, ctrlRef, keysRef
                 fg="#111827"
               />
             )}
-            {/* Green Stop & Passenger Entry/Exit Boarding Zone */}
-            <GreenStopZone stationIdx={idx} activeRef={activeRef} />
-            {/* Waiting 3D Indian Passengers (walk to doors on open!) + Auto-Rickshaws */}
-            <StationCrowdAndProps isMetro={isMetro} stX={-5.2} stZ={sz} stationIdx={idx} activeRef={activeRef} />
+            {/* Green Stop & Passenger Entry/Exit Boarding Zone (alternates PF 1 / PF 2 every 2 stops!) */}
+            <GreenStopZone stationIdx={idx} pfTrack={pfTrack} activeRef={activeRef} />
+            {/* Waiting 3D Indian Passengers (stand & board on active PF 1 or PF 2!) + Auto-Rickshaws */}
+            <StationCrowdAndProps isMetro={isMetro} pfTrack={pfTrack} stZ={sz} stationIdx={idx} activeRef={activeRef} />
           </group>
         );
       })}

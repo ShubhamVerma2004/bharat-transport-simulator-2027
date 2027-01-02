@@ -33,6 +33,10 @@ export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, 
             <span>{nextSt.hi} ({nextSt.en})</span>
             <span className="gps-dist">{tel.distToNext || 0} m</span>
           </div>
+          <div style={{ fontSize: 10, fontWeight: 800, color: tel.needPlatformSwitch ? '#fde047' : '#4ade80', marginBottom: 3 }}>
+            STOP PLATFORM: {tel.targetPfTrack === 1 ? 'PF 2 (RIGHT • 4.6m)' : 'PF 1 (LEFT • 0.0m)'}
+            {tel.needPlatformSwitch ? '  ⚠ CHANGE TRACK' : '  ✓ ON TRACK'}
+          </div>
           <div className="gps-progress-track">
             <div className="gps-progress-fill" style={{ width: `${Math.round((tel.progress || 0) * 100)}%`, background: color }} />
           </div>
@@ -120,8 +124,8 @@ export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, 
         </div>
       )}
 
-      {/* Track Change / Crossover Approach / Blocked Warning Note */}
-      {(tel.switching || tel.switchBlockedMsg || tel.atCrossoverEntry || tel.approachingCrossover) && !tel.atStation && (
+      {/* Track Change / Platform Alternation / Crossover Approach Warning */}
+      {(tel.switching || tel.switchBlockedMsg || tel.atCrossoverEntry || tel.approachingCrossover || tel.needPlatformSwitch) && !tel.atStation && (
         <div
           className="action-banner glass"
           style={{
@@ -136,9 +140,13 @@ export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, 
                 ? `⚠ SWITCHING ON X-CROSSOVER (${tel.switchDir}) — CAUTION 40 KM/H`
                 : tel.switchBlockedMsg
                   ? '⛔ NO CROSSOVER HERE'
-                  : tel.atCrossoverEntry
-                    ? '⇄ AT X-CROSSOVER — PRESS Q (LEFT) OR E (RIGHT) TO SWITCH'
-                    : `⇄ X-CROSSOVER AHEAD (${tel.nextCrossDist} m) — SLOW TO 40 KM/H TO SWITCH`}
+                  : tel.atCrossoverEntry && tel.needPlatformSwitch
+                    ? `⇄ SWITCH TO ${tel.targetPfTrack === 1 ? 'PF 2 (RIGHT • PRESS E)' : 'PF 1 (LEFT • PRESS Q)'}`
+                    : tel.atCrossoverEntry
+                      ? '⇄ AT X-CROSSOVER — PRESS Q (LEFT) OR E (RIGHT) TO SWITCH'
+                      : tel.needPlatformSwitch
+                        ? `⇄ NEXT STOP ${tel.targetPfTrack === 1 ? 'PF 2 (RIGHT)' : 'PF 1 (LEFT)'} — X-CROSSOVER IN ${tel.nextCrossDist ?? '--'} m`
+                        : `⇄ X-CROSSOVER AHEAD (${tel.nextCrossDist} m) — SLOW TO 40 KM/H TO SWITCH`}
             </div>
             <div className="ab-title" style={{ fontSize: 14 }}>
               {tel.switching
@@ -146,8 +154,8 @@ export default function TrainHUD({ mode, lineOrRoute, trainSpec, ctrl, keysRef, 
                 : tel.switchBlockedMsg
                   ? tel.switchBlockedMsg
                   : tel.atCrossoverEntry
-                    ? `Current Track: ${tel.track === 1 ? 'RIGHT (4.6m)' : 'LEFT (0.0m)'} • Speed Limit 40 km/h`
-                    : `Prepare switch between Left (0.0m) & Right (4.6m) rails`}
+                    ? `Current: ${tel.track === 1 ? 'RIGHT / PF 2' : 'LEFT / PF 1'} • Target: ${tel.targetPfTrack === 1 ? 'RIGHT / PF 2' : 'LEFT / PF 1'}`
+                    : `Har 2 station baad platform badalta hai • Prepare switch (40 km/h)`}
             </div>
           </div>
         </div>
